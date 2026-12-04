@@ -116,7 +116,7 @@ export function HistoryScreen({
               <Icon name="search-outline" size={32} color={c.muted} />
               <Text style={s.sectionTitle}>No scans found</Text>
               <Text style={s.body}>
-                Try another search or scan a sample code.
+                Try another search or scan a QR code.
               </Text>
             </View>
           ) : undefined

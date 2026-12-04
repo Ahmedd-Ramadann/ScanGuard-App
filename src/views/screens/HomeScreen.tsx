@@ -78,7 +78,7 @@ export function HomeScreen({ onScan, onResult, footer, onBackup }: Props) {
       <Pressable
         accessibilityRole="button"
         accessibilityLabel="Start scanning"
-        accessibilityHint="Opens the sample code scanner."
+        accessibilityHint="Opens the QR code scanner."
         onPress={onScan}
         style={({ pressed }) => [
           h.hero,

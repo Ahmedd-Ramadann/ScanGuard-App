@@ -27,7 +27,6 @@ export function ScanResultScreen({ onBack, onScan, footer, onReport }: Props) {
       title="Scan result"
       subtitle="Take a look before you continue"
       onBack={onBack}
-      right={<Tag label="DEMO" />}
     />
   );
   if (!scan)
@@ -35,7 +34,7 @@ export function ScanResultScreen({ onBack, onScan, footer, onReport }: Props) {
       <Page footer={footer} header={header}>
         <Notice
           title="No scan selected"
-          message="Scan a sample code to preview its content here."
+          message="Scan a QR code to preview its content here."
         />
         <AppButton title="Go to scanner" onPress={onScan} />
       </Page>
@@ -95,10 +94,6 @@ export function ScanResultScreen({ onBack, onScan, footer, onReport }: Props) {
           <Text style={r.metaValue}>
             {isUrl ? "URL" : scan.kind === "text" ? "Text" : "Barcode"}
           </Text>
-        </View>
-        <View style={r.metadata}>
-            <Text style={[s.small, r.metaLabel]}>Source</Text>
-          <Text style={r.metaValue}>Prototype sample</Text>
         </View>
       </View>
 

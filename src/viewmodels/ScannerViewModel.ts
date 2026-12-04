@@ -1,48 +1,37 @@
-import { useEffect, useRef, useState } from "react";
-import { ScanKind, ScanRecord } from "../model/types/ScanRecord";
-import { sampleFor } from "../model/data/sampleScans";
+import { useRef, useState } from "react";
+import { classifyQrContent } from "../model/services/ScanClassifier";
+import type { ScanRecord } from "../model/types/ScanRecord";
 
 export function useScannerViewModel(onResult: (scan: ScanRecord) => void) {
-  const [kind, setKind] = useState<ScanKind>("url");
-  const [state, setState] = useState<"ready" | "loading" | "error">("ready");
   const [torch, setTorch] = useState(false);
-  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  useEffect(
-    () => () => {
-      if (timer.current) clearTimeout(timer.current);
-    },
-    [],
-  );
+  const [emptyCode, setEmptyCode] = useState(false);
+  const captured = useRef(false);
 
-  function scan(shouldFail = false) {
-    if (state === "loading") return;
-    setState("loading");
-    timer.current = setTimeout(() => {
-      if (shouldFail) {
-        setState("error");
-        return;
-      }
-      setState("ready");
-      onResult({
-        ...sampleFor(kind),
-        id: `demo-${Date.now()}`,
-        scannedAt: new Date().toISOString(),
-      });
-    }, 1100);
-  }
+  function captureQr(data: string) {
+    if (captured.current) return;
 
-  function selectKind(value: ScanKind) {
-    if (state === "loading") return;
-    setKind(value);
-    setState("ready");
+    const description = classifyQrContent(data);
+    if (!description) {
+      setEmptyCode(true);
+      return;
+    }
+
+    // The camera may report the same code again before navigation finishes.
+    captured.current = true;
+    const now = new Date();
+    onResult({
+      ...description,
+      id: `camera-${now.getTime()}`,
+      content: data,
+      format: "QR Code",
+      scannedAt: now.toISOString(),
+    });
   }
 
   return {
-    kind,
-    state,
-    selectKind,
+    captureQr,
+    emptyCode,
     torch,
-    toggleTorch: () => setTorch(!torch),
-    scan,
+    toggleTorch: () => setTorch((previous) => !previous),
   };
 }
