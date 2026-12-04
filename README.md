@@ -1,47 +1,70 @@
-﻿# ScanGuard Phase 1 UI
+# ScanGuard
 
-Eleven React Native screens in burgundy and black. Login and Registration are included as additional screens; the nine coursework screens are Home, Scanner, Scan Result, Security Report, Clean Link, History, Scan Details, QR Generator, and Backup & Restore.
+ScanGuard is a React Native app for previewing QR codes and EAN-13 product barcodes. It uses Expo SDK 58, Supabase for authentication and storage, and Google Safe Browsing for URL threat checks.
 
-## Start
+## Features
 
-Extract this folder. Open a terminal in it, then run:
+- Scan QR codes and EAN-13 barcodes with the phone camera. Preview website links and plain text, or search for a product by its barcode number.
+- Check website links against Google Safe Browsing. Security Report shows the verdict, any matched threat categories, and a retry option when the check fails. The lookup covers the scanned URL. Redirect destinations are outside the current check.
+- Review and remove known tracking parameters such as `utm_source`, `fbclid`, and `gclid`, then copy the cleaned link.
+- Save scans to your account and use History to search, filter, view, or delete them.
+- Generate QR codes from text or a link, save them to your account, and share them as PNG images on supported devices.
+- Register, sign in, and sign out. From Home, open Account to view your profile and optionally add or remove a photo.
+
+**In progress:** Backup & Restore currently runs as a demo. Google Drive backup and restore are pending.
+
+## Team contributions
+
+| Team member | Coursework screens |
+| --- | --- |
+| Ahmed Ramadan | Home, Scanner, Scan Result |
+| Abdelrahman Wael (Abood) | History, QR Generator, Security Report |
+| Hatem Ahmed | Scan Details, Clean Link, Backup & Restore |
+
+Ahmed also connected registration and sign-out to Supabase, added the Account screen and profile photos, and integrated Google Safe Browsing for Scan Result and Security Report.
+
+## Run locally
+
+Clone the repository, open the project folder in VS Code, and install the dependencies.
 
 ```sh
 npm ci
+```
+
+Create `.env.local` in the project root with the team's Supabase project URL and publishable key.
+
+```dotenv
+EXPO_PUBLIC_SUPABASE_URL=https://your-project-ref.supabase.co
+EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY=your-supabase-publishable-key
+```
+
+Start the app.
+
+```sh
 npm start
 ```
 
-Use Expo SDK 58 with a compatible Expo Go, or `npm run web` for a browser. To generate the browser preview, run npm run preview:build, then open Preview.html.
+Scan the terminal QR code with an Expo Go version compatible with SDK 58. Use `npm run web` for the browser version.
 
-## What works
+## Supabase setup
 
-- Login and Registration UI with simple local validation. No account is created or stored.
-- Four tabs: Home, Scan, History, Create. Home also opens Backup & Restore.
-- Sample scanning with URL/text/barcode selection, loading and simulated errors.
-- Scan results, clipboard copying, reports and tracking parameter review.
-- Local removal of known tracking parameters; other parameters stay intact.
-- Session history with search, filters, details and confirmed deletion.
-- Actual QR encoding with a small library; the Share action is a UI demonstration only.
-- Demo connection, backup, restore confirmation, loading and simulated failures.
+The app uses Supabase Auth and three application tables: `scan_records`, `url_analyses`, and `generated_qrs`. Teammates can use the existing team Supabase project. A fresh project needs those tables and their per-user access policies before applying the included migrations.
 
-No real camera, threat API, Google login, cloud backup or persistent database is connected. Security reports are labelled sample outcomes. Cleaning does not certify safety. Session records and backups reset on reload.
+- Apply the [URL check cache migration](supabase/migrations/20261204000100_add_url_check_cache.sql) for the Security Report.
+- Apply the [avatar storage migration](supabase/migrations/20261204000200_create_avatar_storage.sql) for optional profile photos. It creates a private bucket and limits each user to their own photo.
+- Deploy the [`check-url` Edge Function](supabase/functions/check-url/index.ts) and set `GOOGLE_SAFE_BROWSING_KEY` as a Supabase Edge Function secret. Keep the key on the server.
 
-## Learn and edit
+## Project structure
 
-Read `LEARNING_GUIDE.md` for the lab mapping, code walkthrough and practice tasks. Read `AI_LOG.md` to document assistance and add your own real changes.
+ScanGuard uses MVVM. Screens and shared components are in `src/views/`, state and user actions are in `src/viewmodels/`, and the data types and local rules are in `src/model/`. The Supabase client and data calls are in `src/services/`. `src/navigation/AppNavigator.tsx` handles navigation and the signed-in session.
 
-Colours: `src/views/theme/theme.ts`. Shared UI: `src/views/components/UI.tsx`. Screen layouts: `src/views/screens/`. Data and local rules: `src/model/`. State and actions: `src/viewmodels/`. Screen selection/back stack: `src/navigation/AppNavigator.tsx`.
+See the [learning guide](LEARNING_GUIDE.md) for the original prototype walkthrough and the [AI log](AI_LOG.md) for recording AI-assisted work.
 
-The project keeps the simple state-based navigation from the first version. The labs teach Expo Router; this prototype does not claim to use it. For a later migration, keep the screen components and replace AppNavigator with Router routes.
-
-## Checks and rebuilding the preview
+## Checks
 
 ```sh
 npm run typecheck
-npm run preview:build
+npm run export:web
 ```
 
-Physical-device testing is still required before submission. The browser preview is generated from the same React Native source.
-
-Validated with TypeScript, production web export, and browser interaction checks for all nine screens: scan/report/clean, history search/filter/delete, QR validation and Unicode generation, backup/restore/error/retry, and narrow layouts. Physical Android/iOS testing has not been performed.
-
+Test the camera, barcode capture, photo picker, and QR image sharing on a phone. For the URL check, try a normal link, a [Google Safe Browsing test link](https://testsafebrowsing.appspot.com/), and an offline check followed by a retry.
