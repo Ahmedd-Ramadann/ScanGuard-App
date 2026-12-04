@@ -1,6 +1,7 @@
 import React from "react";
-import { Pressable, Text, View } from "react-native";
+import { Image, Pressable, Text, View } from "react-native";
 import { useQrViewModel } from "../../viewmodels/QrViewModel";
+import { qrImageExists } from "../../services/qrImageFile";
 import { Page, Header, AppButton, Notice, s } from "../components/UI";
 import { Input, ScreenProps } from "../components/Details";
 import { colors as c } from "../theme/theme";
@@ -81,7 +82,7 @@ export function QrGeneratorScreen({ onBack, footer }: ScreenProps) {
           />
           {vm.saveState === "saved" && (
             <Text accessibilityLiveRegion="polite" style={s.body}>
-              Saved to your account.
+              {vm.savedImageUri ? "Saved to your account, and the picture is saved on this phone." : "Saved to your account."}
             </Text>
           )}
           {vm.saveState === "error" && (
@@ -91,7 +92,7 @@ export function QrGeneratorScreen({ onBack, footer }: ScreenProps) {
               message="Check your connection and try again."
             />
           )}
-          <AppButton title="Share" secondary icon="share-outline" onPress={() => void vm.share()} />
+          <AppButton title="Share QR image" secondary icon="share-outline" onPress={() => void vm.share()} />
           {vm.shareState === "shared" && (
             <Text accessibilityLiveRegion="polite" style={s.body}>
               Shared.
@@ -115,18 +116,36 @@ export function QrGeneratorScreen({ onBack, footer }: ScreenProps) {
           <Text style={s.body}>Codes you save will appear here.</Text>
         ) : (
           vm.savedQrs.map((qr) => (
-            <Pressable
-              key={qr.id}
-              accessibilityRole="button"
-              accessibilityLabel={"Use saved code: " + qr.content}
-              onPress={() => vm.reuse(qr.content)}
-              style={({ pressed }) => [{ gap: 2, paddingVertical: 6 }, pressed && { opacity: 0.6 }]}
-            >
-              <Text numberOfLines={1} style={s.label}>
-                {qr.content}
-              </Text>
-              <Text style={s.small}>{new Date(qr.createdAt).toLocaleString()}</Text>
-            </Pressable>
+            <View key={qr.id} style={{ flexDirection: "row", alignItems: "center", gap: 10, paddingVertical: 6 }}>
+              {qr.imageUri && qrImageExists(qr.imageUri) && (
+                <Image
+                  source={{ uri: qr.imageUri }}
+                  style={{ width: 44, height: 44, borderRadius: 4, backgroundColor: "#FFFFFF" }}
+                  accessibilityIgnoresInvertColors
+                  accessible={false}
+                />
+              )}
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={"Use saved code: " + qr.content}
+                onPress={() => vm.reuse(qr.content)}
+                style={({ pressed }) => [{ flex: 1, gap: 2 }, pressed && { opacity: 0.6 }]}
+              >
+                <Text numberOfLines={1} style={s.label}>
+                  {qr.content}
+                </Text>
+                <Text style={s.small}>{new Date(qr.createdAt).toLocaleString()}</Text>
+              </Pressable>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={"Share saved code: " + qr.content}
+                onPress={() => void vm.shareSaved(qr)}
+                hitSlop={8}
+                style={({ pressed }) => [{ padding: 6 }, pressed && { opacity: 0.6 }]}
+              >
+                <Text style={s.label}>Share</Text>
+              </Pressable>
+            </View>
           ))
         )}
       </View>

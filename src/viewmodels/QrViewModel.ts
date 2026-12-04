@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from "react";
 import { Share } from "react-native";
 import qrcode from "qrcode-generator";
+import { qrToPngBase64 } from "../model/services/QrPng";
 import { insertGeneratedQr, listGeneratedQrs, type SavedQr } from "../services/generatedQrs";
+import { qrImageExists, shareQrImage, writeQrImage } from "../services/qrImageFile";
 
 type SaveState = "idle" | "saving" | "saved" | "error";
 type ShareState = "idle" | "shared" | "error";
@@ -9,6 +11,9 @@ type ShareState = "idle" | "shared" | "error";
 export function useQrViewModel() {
   const [text, setText] = useState("");
   const [matrix, setMatrix] = useState<boolean[][]>([]);
+  // Base64 PNG of the current code, used to save and share the picture.
+  const [imageBase64, setImageBase64] = useState("");
+  const [savedImageUri, setSavedImageUri] = useState<string | null>(null);
   const [error, setError] = useState("");
   const [shared, setShared] = useState(false);
   const [shareState, setShareState] = useState<ShareState>("idle");
@@ -34,6 +39,8 @@ export function useQrViewModel() {
     if (saveInFlight.current) return;
     setText(value);
     setMatrix([]);
+    setImageBase64("");
+    setSavedImageUri(null);
     setError("");
     setShared(false);
     setShareState("idle");
@@ -72,6 +79,8 @@ export function useQrViewModel() {
         rows.push(cells);
       }
       setMatrix(rows);
+      setImageBase64(qrToPngBase64(rows));
+      setSavedImageUri(null);
       setError("");
       setShared(false);
     } catch {
@@ -84,7 +93,17 @@ export function useQrViewModel() {
     saveInFlight.current = true;
     setSaveState("saving");
     try {
-      await insertGeneratedQr(text.trim());
+      // Save the picture on the phone first, then keep its local path with the record (FR7).
+      let imageUri: string | null = null;
+      if (imageBase64) {
+        try {
+          imageUri = await writeQrImage(imageBase64, true);
+        } catch {
+          imageUri = null;
+        }
+      }
+      await insertGeneratedQr(text.trim(), imageUri);
+      setSavedImageUri(imageUri);
       setSaveState("saved");
       void loadSaved();
     } catch {
@@ -94,10 +113,18 @@ export function useQrViewModel() {
     }
   }
 
-  // Opens the phone's share sheet with the QR content (FR7).
+  // Shares the QR picture with other apps (FR7). Falls back to the text if the image can't be shared.
   async function share() {
     if (!matrix.length) return;
     try {
+      if (imageBase64) {
+        const uri = qrImageExists(savedImageUri) ? savedImageUri! : await writeQrImage(imageBase64, false);
+        if (await shareQrImage(uri)) {
+          setShared(true);
+          setShareState("shared");
+          return;
+        }
+      }
       const result = await Share.share({ message: text.trim() });
       setShared(result.action !== Share.dismissedAction);
       setShareState(result.action === Share.dismissedAction ? "idle" : "shared");
@@ -111,8 +138,18 @@ export function useQrViewModel() {
     changeText(content);
   }
 
+  // Shares a saved code's picture straight from the list, if it is still on this phone.
+  async function shareSaved(qr: SavedQr) {
+    try {
+      if (qr.imageUri && qrImageExists(qr.imageUri) && (await shareQrImage(qr.imageUri))) return;
+      await Share.share({ message: qr.content });
+    } catch {
+      setShareState("error");
+    }
+  }
+
   return {
     text, changeText, matrix, error, generate, shared, setShared, saveQr, saveState,
-    share, shareState, savedQrs, savedLoadFailed, reuse,
+    share, shareState, savedQrs, savedLoadFailed, reuse, shareSaved, savedImageUri,
   };
 }
