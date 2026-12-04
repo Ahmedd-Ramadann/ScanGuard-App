@@ -1,6 +1,7 @@
 import React from "react";
 import { Alert, Linking, Platform, StyleSheet, Text, View } from "react-native";
 import { useResultViewModel } from "../../viewmodels/ResultViewModel";
+import { urlCheckLabels } from "../../viewmodels/UrlAnalysisViewModel";
 import {
   AppButton,
   Header,
@@ -104,12 +105,16 @@ export function ScanResultScreen({ onBack, onScan, footer, onReport }: Props) {
               <Icon name="shield-outline" size={22} color={c.accentSoft} />
               <Text style={s.sectionTitle}>Before you open</Text>
             </View>
-            <Tag label="NOT CHECKED" tone="amber" />
+            <Tag
+              label={vm.security.isLoading ? "Loading report…" : urlCheckLabels[vm.security.status]}
+              tone="amber"
+            />
           </View>
-          <Text style={s.body}>
-            This link hasn’t been checked for threats. Capturing a code does not
-            mean its content is safe.
-          </Text>
+          {vm.security.analysis?.checked_at && vm.security.status !== "unavailable" && (
+            <Text style={s.small}>
+              Checked {new Date(vm.security.analysis.checked_at).toLocaleString()}
+            </Text>
+          )}
           <AppButton
             title="View security report"
             onPress={onReport}

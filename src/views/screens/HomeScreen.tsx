@@ -7,12 +7,10 @@ import {
   useWindowDimensions,
   View,
 } from "react-native";
-import { ScanRecord, LoadState } from "../../model/types/ScanRecord";
+import { ScanRecord } from "../../model/types/ScanRecord";
 import { useHomeViewModel } from "../../viewmodels/HomeViewModel";
 import {
   AppButton,
-  Choice,
-  DemoControls,
   Header,
   Icon,
   Page,
@@ -31,26 +29,7 @@ export function HomeScreen({ onScan, onResult, footer, onBackup }: Props) {
   const vm = useHomeViewModel();
   const { width } = useWindowDimensions();
   const compact = width < 360;
-  const controls = (
-    <DemoControls>
-      <Text style={s.label}>Recent scan list</Text>
-      <View style={{ gap: 10 }}>
-        {(["ready", "loading", "empty", "error"] as LoadState[]).map(
-          (state) => (
-            <Choice
-              key={state}
-              label={state[0].toUpperCase() + state.slice(1)}
-              selected={vm.state === state}
-              onPress={() => vm.changeState(state)}
-            />
-          ),
-        )}
-      </View>
-      <Text style={s.small}>
-        These controls demonstrate different views of the recent scans list.
-      </Text>
-    </DemoControls>
-  );
+ 
 
   return (
     <Page
@@ -59,7 +38,6 @@ export function HomeScreen({ onScan, onResult, footer, onBackup }: Props) {
         <Header
           title="ScanGuard"
           subtitle="Scan before you open."
-          right={controls}
         />
       }
     >
