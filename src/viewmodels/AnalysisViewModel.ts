@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import type { ScanRecord } from "../model/types/ScanRecord";
 import { insertScan, listScans, removeScan } from "../services/scans";
 
@@ -17,7 +17,7 @@ export function useAnalysisViewModel() {
   const [backup, setBackup] = useState<ScanRecord[] | null>(null);
   const [backupDate, setBackupDate] = useState("");
 
-  async function loadHistory() {
+  const loadHistory = useCallback(async () => {
     // A newer refresh takes priority over any earlier request.
     const request = ++historyRequest.current;
     setHistoryState("loading");
@@ -29,7 +29,7 @@ export function useAnalysisViewModel() {
     } catch {
       if (request === historyRequest.current) setHistoryState("error");
     }
-  }
+  }, []);
 
   async function saveScan(scan: ScanRecord) {
     setCurrentScan(scan);

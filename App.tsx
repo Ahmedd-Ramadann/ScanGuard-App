@@ -2,7 +2,6 @@ import React from "react";
 import { StyleSheet, View } from "react-native";
 import { StatusBar } from "expo-status-bar";
 import { SafeAreaProvider } from "react-native-safe-area-context";
-import { AnalysisProvider } from "./src/viewmodels/AnalysisProvider";
 import { AppNavigator } from "./src/navigation/AppNavigator";
 
 export default function App() {
@@ -11,9 +10,7 @@ export default function App() {
       <View style={styles.outer}>
         <View style={styles.app}>
           <StatusBar style="light" />
-          <AnalysisProvider>
-            <AppNavigator />
-          </AnalysisProvider>
+          <AppNavigator />
         </View>
       </View>
     </SafeAreaProvider>

@@ -1,6 +1,7 @@
 ﻿import React from "react";
 import {
   ActivityIndicator,
+  Image,
   Pressable,
   StyleSheet,
   Text,
@@ -13,6 +14,7 @@ import {
   AppButton,
   Header,
   Icon,
+  IconButton,
   Page,
   s,
 } from "../components/UI";
@@ -23,9 +25,10 @@ type Props = {
   onResult: (scan: ScanRecord) => void;
   footer: React.ReactNode;
   onBackup: () => void;
+  onAccount: () => void;
 };
 
-export function HomeScreen({ onScan, onResult, footer, onBackup }: Props) {
+export function HomeScreen({ onScan, onResult, footer, onBackup, onAccount }: Props) {
   const vm = useHomeViewModel();
   const { width } = useWindowDimensions();
   const compact = width < 360;
@@ -38,6 +41,21 @@ export function HomeScreen({ onScan, onResult, footer, onBackup }: Props) {
         <Header
           title="ScanGuard"
           subtitle="Scan before you open."
+          leading={
+            <Image
+              source={require("../../../assets/logo-mark.png")}
+              resizeMode="contain"
+              accessible={false}
+              style={h.logo}
+            />
+          }
+          right={
+            <IconButton
+              name="person-circle-outline"
+              label="Account settings"
+              onPress={onAccount}
+            />
+          }
         />
       }
     >
@@ -202,6 +220,7 @@ export function HomeScreen({ onScan, onResult, footer, onBackup }: Props) {
 }
 
 const h = StyleSheet.create({
+  logo: { width: 44, height: 44 },
   dot: { width: 6, height: 6, borderRadius: 3, backgroundColor: c.accent },
   hero: { backgroundColor: c.accent, padding: 22, gap: 22, borderRadius: 26 },
   heroCompact: { padding: 18, gap: 18, borderRadius: 22 },

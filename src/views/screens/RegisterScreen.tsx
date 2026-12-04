@@ -8,30 +8,34 @@ import {
   View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { AppButton, Header, Notice, s } from "../components/UI";
+import { registerAccount } from "../../services/auth";
+import { AppButton, Header, Notice, Page, s } from "../components/UI";
 import { Input, type InputRef } from "../components/Details";
 
 type Props = {
   onBack: () => void;
-  onRegister: () => void;
 };
 
-export function RegisterScreen({ onBack, onRegister }: Props) {
+export function RegisterScreen({ onBack }: Props) {
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [error, setError] = useState("");
+  const [submitting, setSubmitting] = useState(false);
+  const [confirmationEmail, setConfirmationEmail] = useState("");
+  const pending = useRef(false);
   const emailRef = useRef<InputRef>(null);
   const passwordRef = useRef<InputRef>(null);
   const confirmPasswordRef = useRef<InputRef>(null);
 
-  function submit() {
+  async function submit() {
+    if (pending.current) return;
     if (name.trim().length < 2) {
       setError("Enter your name.");
       return;
     }
-    if (!email.includes("@")) {
+    if (!email.trim().includes("@")) {
       setError("Enter a valid email address.");
       return;
     }
@@ -43,8 +47,31 @@ export function RegisterScreen({ onBack, onRegister }: Props) {
       setError("The passwords do not match.");
       return;
     }
+    pending.current = true;
+    setSubmitting(true);
     setError("");
-    onRegister();
+
+    try {
+      const session = await registerAccount(name, email, password);
+      if (!session) setConfirmationEmail(email.trim());
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Couldn't create the account. Try again.");
+    } finally {
+      pending.current = false;
+      setSubmitting(false);
+    }
+  }
+
+  if (confirmationEmail) {
+    return (
+      <Page header={<Header title="Confirm your email" onBack={onBack} />} footer={null}>
+        <Notice
+          title="Check your inbox"
+          message={`If you receive a confirmation email at ${confirmationEmail}, open its link and then sign in.`}
+        />
+        <AppButton title="Back to sign in" onPress={onBack} />
+      </Page>
+    );
   }
 
   return (
@@ -147,7 +174,11 @@ export function RegisterScreen({ onBack, onRegister }: Props) {
             {error !== "" && (
               <Notice title="Check your details" message={error} tone="error" />
             )}
-            <AppButton title="Create account" onPress={submit} />
+            <AppButton
+              title="Create account"
+              loading={submitting}
+              onPress={submit}
+            />
           </View>
 
           <View

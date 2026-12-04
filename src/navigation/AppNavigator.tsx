@@ -1,7 +1,10 @@
 import React, { useEffect, useState } from "react";
-import { BackHandler, Pressable, StyleSheet, Text, View } from "react-native";
-import { useAnalysis } from "../viewmodels/AnalysisProvider";
+import { ActivityIndicator, BackHandler, Pressable, StyleSheet, Text, View } from "react-native";
+import type { Session, User } from "@supabase/supabase-js";
+import { AnalysisProvider, useAnalysis } from "../viewmodels/AnalysisProvider";
 import { ScanRecord } from "../model/types/ScanRecord";
+import { supabase } from "../services/supabase";
+import { AccountScreen } from "../views/screens/AccountScreen";
 import { HomeScreen } from "../views/screens/HomeScreen";
 import { ScannerScreen } from "../views/screens/ScannerScreen";
 import { ScanResultScreen } from "../views/screens/ScanResultScreen";
@@ -16,8 +19,6 @@ import { RegisterScreen } from "../views/screens/RegisterScreen";
 import { Icon, IconName } from "../views/components/UI";
 import { colors as c } from "../views/theme/theme";
 type Route =
-  | "login"
-  | "register"
   | "home"
   | "scanner"
   | "result"
@@ -26,11 +27,55 @@ type Route =
   | "history"
   | "details"
   | "create"
-  | "backup";
+  | "backup"
+  | "account";
+
 export function AppNavigator() {
-  const [stack, setStack] = useState<Route[]>(["login"]);
+  const [session, setSession] = useState<Session | null>();
+  const [showRegister, setShowRegister] = useState(false);
+
+  useEffect(() => {
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((event, nextSession) => {
+      setSession(nextSession);
+      if (event === "SIGNED_OUT") setShowRegister(false);
+    });
+    return () => subscription.unsubscribe();
+  }, []);
+
+  useEffect(() => {
+    if (session || !showRegister) return;
+    const listener = BackHandler.addEventListener("hardwareBackPress", () => {
+      setShowRegister(false);
+      return true;
+    });
+    return () => listener.remove();
+  }, [session, showRegister]);
+
+  if (session === undefined) {
+    return <ActivityIndicator accessibilityLabel="Loading your session" color={c.accent} style={styles.loading} />;
+  }
+
+  if (!session) {
+    return showRegister
+      ? <RegisterScreen onBack={() => setShowRegister(false)} />
+      : <LoginScreen onRegister={() => setShowRegister(true)} />;
+  }
+
+  return (
+    <AnalysisProvider key={session.user.id}>
+      <SignedInNavigator user={session.user} />
+    </AnalysisProvider>
+  );
+}
+
+function SignedInNavigator({ user }: { user: User }) {
+  const [stack, setStack] = useState<Route[]>(["home"]);
   const route = stack[stack.length - 1];
   const data = useAnalysis();
+  const { loadHistory } = data;
+  useEffect(() => {
+    void loadHistory();
+  }, [loadHistory]);
   function go(next: Route) {
     setStack((previous) => [...previous, next]);
   }
@@ -52,23 +97,6 @@ export function AppNavigator() {
     else data.setCurrentScan(scan);
     go("result");
   }
-  if (route === "login")
-    return (
-      <LoginScreen
-        onLogin={() => {
-          setStack(["home"]);
-          void data.loadHistory();
-        }}
-        onRegister={() => setStack(["register"])}
-      />
-    );
-  if (route === "register")
-    return (
-      <RegisterScreen
-        onBack={() => setStack(["login"])}
-        onRegister={() => setStack(["home"])}
-      />
-    );
   const tabs: { route: Route; title: string; icon: IconName }[] = [
     { route: "home", title: "Home", icon: "home-outline" },
     { route: "scanner", title: "Scan", icon: "scan-outline" },
@@ -137,16 +165,19 @@ export function AppNavigator() {
     return <ScanDetailsScreen {...props} onReport={() => go("report")} />;
   if (route === "create") return <QrGeneratorScreen {...props} />;
   if (route === "backup") return <BackupRestoreScreen {...props} />;
+  if (route === "account") return <AccountScreen {...props} user={user} />;
   return (
     <HomeScreen
       footer={footer}
       onScan={() => go("scanner")}
       onResult={(scan) => result(scan)}
       onBackup={() => go("backup")}
+      onAccount={() => go("account")}
     />
   );
 }
 const styles = StyleSheet.create({
+  loading: { flex: 1 },
   bar: {
     flexDirection: "row",
     borderTopWidth: 1,

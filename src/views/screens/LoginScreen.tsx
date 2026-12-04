@@ -15,36 +15,34 @@ import { AppButton, Notice, s, Tag } from "../components/UI";
 import { Input, type InputRef } from "../components/Details";
 
 type Props = {
-  onLogin: () => void;
   onRegister: () => void;
 };
 
-export function LoginScreen({ onLogin, onRegister }: Props) {
+export function LoginScreen({ onRegister }: Props) {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const passwordRef = React.useRef<InputRef>(null);
 
-async function submit() {
-  if (!email.trim().includes("@")) {
-    setError("Enter a valid email address.");
-    return;
-  }
+  async function submit() {
+    if (!email.trim().includes("@")) {
+      setError("Enter a valid email address.");
+      return;
+    }
 
-  if (password.length < 6) {
-    setError("Password must contain at least 6 characters.");
-    return;
-  }
+    if (password.length < 6) {
+      setError("Password must contain at least 6 characters.");
+      return;
+    }
 
-  setError("");
+    setError("");
 
-  try {
-    await signIn(email, password);
-    onLogin();
-  } catch {
-    setError("Couldn't sign in. Check your email, password, and connection.");
+    try {
+      await signIn(email, password);
+    } catch {
+      setError("Couldn't sign in. Check your email, password, and connection.");
+    }
   }
-}
 
   return (
     <SafeAreaView
