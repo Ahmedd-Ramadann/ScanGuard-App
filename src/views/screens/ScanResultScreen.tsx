@@ -1,5 +1,5 @@
 import React from "react";
-import { Platform, StyleSheet, Text, View } from "react-native";
+import { Alert, Linking, Platform, StyleSheet, Text, View } from "react-native";
 import { useResultViewModel } from "../../viewmodels/ResultViewModel";
 import {
   AppButton,
@@ -34,7 +34,7 @@ export function ScanResultScreen({ onBack, onScan, footer, onReport }: Props) {
       <Page footer={footer} header={header}>
         <Notice
           title="No scan selected"
-          message="Scan a QR code to preview its content here."
+          message="Scan a QR code or barcode to preview it here."
         />
         <AppButton title="Go to scanner" onPress={onScan} />
       </Page>
@@ -116,18 +116,17 @@ export function ScanResultScreen({ onBack, onScan, footer, onReport }: Props) {
             secondary
           />
         </View>
+      ) : scan.kind === "barcode" ? (
+        <AppButton
+          title="Look up product"
+          onPress={() => void searchBarcode(scan.content)}
+          icon="search-outline"
+          secondary
+        />
       ) : (
         <Notice
-          title={
-            scan.kind === "text"
-              ? "Text content detected"
-              : "Barcode value detected"
-          }
-          message={
-            scan.kind === "text"
-              ? "This code contains plain text. You can select or copy the content below."
-              : "This preview shows the barcode number only. No product lookup has been performed."
-          }
+          title="Text content detected"
+          message="This code contains plain text. You can select or copy the content below."
         />
       )}
 
@@ -189,6 +188,15 @@ export function ScanResultScreen({ onBack, onScan, footer, onReport }: Props) {
       )}
     </Page>
   );
+}
+
+async function searchBarcode(barcode: string) {
+  const query = encodeURIComponent(`"${barcode}"`);
+  try {
+    await Linking.openURL(`https://www.google.com/search?q=${query}`);
+  } catch {
+    Alert.alert("Couldn’t open the browser", "Copy the barcode number to search for it manually.");
+  }
 }
 
 const r = StyleSheet.create({

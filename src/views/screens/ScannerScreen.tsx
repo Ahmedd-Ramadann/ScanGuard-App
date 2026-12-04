@@ -7,7 +7,7 @@ import { useScannerViewModel } from "../../viewmodels/ScannerViewModel";
 import { AppButton, Header, IconButton, Notice, Page, s } from "../components/UI";
 import { colors as c } from "../theme/theme";
 
-const qrSettings: BarcodeSettings = { barcodeTypes: ["qr"] };
+const scannerSettings: BarcodeSettings = { barcodeTypes: ["qr", "ean13"] };
 
 type Props = {
   onBack: () => void;
@@ -20,6 +20,7 @@ export function ScannerScreen({ onBack, onResult, footer }: Props) {
   const [permission, requestPermission, getPermission] = useCameraPermissions();
   const [permissionError, setPermissionError] = useState(false);
   const [cameraError, setCameraError] = useState(false);
+  const [productBarcodeOnly, setProductBarcodeOnly] = useState(false);
 
   async function allowCamera() {
     setPermissionError(false);
@@ -40,7 +41,11 @@ export function ScannerScreen({ onBack, onResult, footer }: Props) {
         >
           What’s behind the code?
         </Text>
-        <Text style={s.body}>Point your camera at a QR code.</Text>
+        <Text style={s.body}>
+          {productBarcodeOnly
+            ? "Point your camera at an EAN-13 product barcode."
+            : "Point your camera at a QR code or an EAN-13 barcode."}
+        </Text>
       </View>
 
       {!permission && (
@@ -56,7 +61,7 @@ export function ScannerScreen({ onBack, onResult, footer }: Props) {
             title="Camera access needed"
             message={
               permission.canAskAgain
-                ? "Allow camera access to scan a QR code."
+                ? "Allow camera access to scan a code."
                 : "Allow camera access in your device or browser settings, then tap Check permission."
             }
           />
@@ -82,11 +87,15 @@ export function ScannerScreen({ onBack, onResult, footer }: Props) {
         <>
           <View style={a.viewfinder}>
             <CameraView
+              key={scannerSettings.barcodeTypes.join(",")}
               style={StyleSheet.absoluteFill}
               facing="back"
               enableTorch={vm.torch}
-              barcodeScannerSettings={qrSettings}
-              onBarcodeScanned={({ data }) => vm.captureQr(data)}
+              barcodeScannerSettings={scannerSettings}
+              onBarcodeScanned={({ data, type }) => {
+                if (productBarcodeOnly && type !== "ean13") return;
+                vm.captureCode(data, type);
+              }}
               onMountError={() => setCameraError(true)}
             />
             <View pointerEvents="none" style={a.target}>
@@ -97,7 +106,7 @@ export function ScannerScreen({ onBack, onResult, footer }: Props) {
             </View>
           </View>
           <View style={[s.row, { justifyContent: "space-between" }]}>
-            <Text style={[s.body, { flex: 1 }]}>Keep the QR code inside the frame.</Text>
+            <Text style={[s.body, { flex: 1 }]}>Hold the whole code steady inside the frame.</Text>
             <IconButton
               name={vm.torch ? "flash" : "flash-outline"}
               label={vm.torch ? "Turn off flashlight" : "Turn on flashlight"}
@@ -106,7 +115,13 @@ export function ScannerScreen({ onBack, onResult, footer }: Props) {
               onPress={vm.toggleTorch}
             />
           </View>
-          {vm.emptyCode && (
+          <AppButton
+            title={productBarcodeOnly ? "Scan QR codes and barcodes" : "Scan product barcode"}
+            secondary
+            icon="barcode-outline"
+            onPress={() => setProductBarcodeOnly((previous) => !previous)}
+          />
+          {!productBarcodeOnly && vm.emptyCode && (
             <Notice
               tone="error"
               title="This QR code is empty"
