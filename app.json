@@ -38,7 +38,8 @@
           "cameraPermission": "Allow ScanGuard to scan QR codes.",
           "recordAudioAndroid": false
         }
-      ]
+      ],
+      "expo-sharing"
     ],
     "icon": "./assets/icon.png"
   }
