@@ -5,12 +5,11 @@ import {
   Pressable,
   ScrollView,
   Text,
-  TextInput,
   View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { AppButton, Header, Notice, s } from "../components/UI";
-import { Input } from "../components/Details";
+import { Input, type InputRef } from "../components/Details";
 
 type Props = {
   onBack: () => void;
@@ -23,9 +22,9 @@ export function RegisterScreen({ onBack, onRegister }: Props) {
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [error, setError] = useState("");
-  const emailRef = useRef<TextInput>(null);
-  const passwordRef = useRef<TextInput>(null);
-  const confirmPasswordRef = useRef<TextInput>(null);
+  const emailRef = useRef<InputRef>(null);
+  const passwordRef = useRef<InputRef>(null);
+  const confirmPasswordRef = useRef<InputRef>(null);
 
   function submit() {
     if (name.trim().length < 2) {
