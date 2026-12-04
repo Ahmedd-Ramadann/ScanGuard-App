@@ -1,5 +1,5 @@
 import React from "react";
-import { Text, View } from "react-native";
+import { Pressable, Text, View } from "react-native";
 import { useQrViewModel } from "../../viewmodels/QrViewModel";
 import { Page, Header, AppButton, Notice, s } from "../components/UI";
 import { Input, ScreenProps } from "../components/Details";
@@ -91,16 +91,14 @@ export function QrGeneratorScreen({ onBack, footer }: ScreenProps) {
               message="Check your connection and try again."
             />
           )}
-          <AppButton
-            title="Preview sharing"
-            secondary
-            onPress={() => vm.setShared(true)}
-          />
-          {vm.shared && (
-            <Notice
-              title="Share preview"
-              message="In the full app, this action will open the device share sheet for the QR image. Nothing was sent."
-            />
+          <AppButton title="Share" secondary icon="share-outline" onPress={() => void vm.share()} />
+          {vm.shareState === "shared" && (
+            <Text accessibilityLiveRegion="polite" style={s.body}>
+              Shared.
+            </Text>
+          )}
+          {vm.shareState === "error" && (
+            <Notice tone="error" title="Couldn’t share" message="Sharing is not available on this device. Copy the text instead." />
           )}
         </View>
       ) : (
@@ -109,6 +107,29 @@ export function QrGeneratorScreen({ onBack, footer }: ScreenProps) {
           <Text style={s.body}>Enter content above, then tap Generate.</Text>
         </View>
       )}
+      <View style={s.card}>
+        <Text style={s.sectionTitle}>Your saved codes</Text>
+        {vm.savedLoadFailed ? (
+          <Text style={s.body}>Couldn’t load your saved codes. Check your connection.</Text>
+        ) : vm.savedQrs.length === 0 ? (
+          <Text style={s.body}>Codes you save will appear here.</Text>
+        ) : (
+          vm.savedQrs.map((qr) => (
+            <Pressable
+              key={qr.id}
+              accessibilityRole="button"
+              accessibilityLabel={"Use saved code: " + qr.content}
+              onPress={() => vm.reuse(qr.content)}
+              style={({ pressed }) => [{ gap: 2, paddingVertical: 6 }, pressed && { opacity: 0.6 }]}
+            >
+              <Text numberOfLines={1} style={s.label}>
+                {qr.content}
+              </Text>
+              <Text style={s.small}>{new Date(qr.createdAt).toLocaleString()}</Text>
+            </Pressable>
+          ))
+        )}
+      </View>
     </Page>
   );
 }

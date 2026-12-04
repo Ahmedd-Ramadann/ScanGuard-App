@@ -1,8 +1,8 @@
 import React from "react";
-import { FlatList, Pressable, StyleSheet, Text, View } from "react-native";
+import { FlatList, Pressable, RefreshControl, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { ScanRecord } from "../../model/types/ScanRecord";
-import { useHistoryViewModel } from "../../viewmodels/HistoryViewModel";
+import { HISTORY_FILTERS, useHistoryViewModel } from "../../viewmodels/HistoryViewModel";
 import { AppButton, Header, Choice, Icon, Notice, s } from "../components/UI";
 import { Input, ScreenProps } from "../components/Details";
 import { colors as c } from "../theme/theme";
@@ -29,7 +29,7 @@ export function HistoryScreen({
           returnKeyType="search"
         />
         <View style={s.row}>
-          {["all", "url", "text", "barcode"].map((filter) => (
+          {HISTORY_FILTERS.map((filter) => (
             <Choice
               key={filter}
               label={
@@ -71,6 +71,14 @@ export function HistoryScreen({
         keyExtractor={(item) => item.id}
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="on-drag"
+        refreshControl={
+          <RefreshControl
+            refreshing={vm.historyState === "loading"}
+            onRefresh={vm.loadHistory}
+            tintColor={c.accentSoft}
+            colors={[c.accent]}
+          />
+        }
         contentContainerStyle={[
           styles.listContent,
           vm.visible.length === 0 && styles.emptyListContent,

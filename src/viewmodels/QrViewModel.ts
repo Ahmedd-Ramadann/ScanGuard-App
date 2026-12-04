@@ -1,16 +1,34 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { Share } from "react-native";
 import qrcode from "qrcode-generator";
-import { insertGeneratedQr } from "../services/generatedQrs";
+import { insertGeneratedQr, listGeneratedQrs, type SavedQr } from "../services/generatedQrs";
 
 type SaveState = "idle" | "saving" | "saved" | "error";
+type ShareState = "idle" | "shared" | "error";
 
 export function useQrViewModel() {
   const [text, setText] = useState("");
   const [matrix, setMatrix] = useState<boolean[][]>([]);
   const [error, setError] = useState("");
   const [shared, setShared] = useState(false);
+  const [shareState, setShareState] = useState<ShareState>("idle");
   const [saveState, setSaveState] = useState<SaveState>("idle");
+  const [savedQrs, setSavedQrs] = useState<SavedQr[]>([]);
+  const [savedLoadFailed, setSavedLoadFailed] = useState(false);
   const saveInFlight = useRef(false);
+
+  async function loadSaved() {
+    try {
+      setSavedQrs(await listGeneratedQrs());
+      setSavedLoadFailed(false);
+    } catch {
+      setSavedLoadFailed(true);
+    }
+  }
+
+  useEffect(() => {
+    void loadSaved();
+  }, []);
 
   function changeText(value: string) {
     if (saveInFlight.current) return;
@@ -18,6 +36,7 @@ export function useQrViewModel() {
     setMatrix([]);
     setError("");
     setShared(false);
+    setShareState("idle");
     setSaveState("idle");
   }
 
@@ -67,6 +86,7 @@ export function useQrViewModel() {
     try {
       await insertGeneratedQr(text.trim());
       setSaveState("saved");
+      void loadSaved();
     } catch {
       setSaveState("error");
     } finally {
@@ -74,5 +94,25 @@ export function useQrViewModel() {
     }
   }
 
-  return { text, changeText, matrix, error, generate, shared, setShared, saveQr, saveState };
+  // Opens the phone's share sheet with the QR content (FR7).
+  async function share() {
+    if (!matrix.length) return;
+    try {
+      const result = await Share.share({ message: text.trim() });
+      setShared(result.action !== Share.dismissedAction);
+      setShareState(result.action === Share.dismissedAction ? "idle" : "shared");
+    } catch {
+      setShareState("error");
+    }
+  }
+
+  // Tapping a saved code puts it back in the box so it can be generated again.
+  function reuse(content: string) {
+    changeText(content);
+  }
+
+  return {
+    text, changeText, matrix, error, generate, shared, setShared, saveQr, saveState,
+    share, shareState, savedQrs, savedLoadFailed, reuse,
+  };
 }
