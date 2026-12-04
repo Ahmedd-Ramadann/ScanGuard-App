@@ -1,21 +1,10 @@
 import { useRef, useState } from "react";
+import { hasValidEan13CheckDigit } from "../model/services/Ean13";
 import { classifyQrContent } from "../model/services/ScanClassifier";
 import type { ScanRecord } from "../model/types/ScanRecord";
 
 const barcodeConfirmationDelayMs = 300;
 const barcodeConfirmationWindowMs = 2000;
-
-function hasValidEan13CheckDigit(data: string) {
-  if (!/^\d{13}$/.test(data)) return false;
-
-  let sum = 0;
-  for (let index = 0; index < data.length; index++) {
-    const weight = index % 2 === 0 ? 1 : 3;
-    sum += Number(data[index]) * weight;
-  }
-
-  return sum % 10 === 0;
-}
 
 export function useScannerViewModel(onResult: (scan: ScanRecord) => void) {
   const [torch, setTorch] = useState(false);
