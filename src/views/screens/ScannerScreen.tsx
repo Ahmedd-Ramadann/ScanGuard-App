@@ -2,9 +2,9 @@ import React, { useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import { CameraView, useCameraPermissions } from "expo-camera";
 import type { BarcodeSettings } from "expo-camera";
-import type { ScanRecord } from "../../model/types/ScanRecord";
+import type { ScanRecord, ScannerCodeType } from "../../model/types/ScanRecord";
 import { useScannerViewModel } from "../../viewmodels/ScannerViewModel";
-import { AppButton, Header, IconButton, Notice, Page, s } from "../components/UI";
+import { AppButton, Choice, Header, IconButton, Notice, Page, s } from "../components/UI";
 import { colors as c } from "../theme/theme";
 
 const scannerSettings: BarcodeSettings = { barcodeTypes: ["qr", "ean13"] };
@@ -20,7 +20,12 @@ export function ScannerScreen({ onBack, onResult, footer }: Props) {
   const [permission, requestPermission, getPermission] = useCameraPermissions();
   const [permissionError, setPermissionError] = useState(false);
   const [cameraError, setCameraError] = useState(false);
-  const [productBarcodeOnly, setProductBarcodeOnly] = useState(false);
+  const [cameraMode, setCameraMode] = useState<ScannerCodeType>("qr");
+
+  function selectCameraMode(mode: ScannerCodeType) {
+    vm.resetCameraRead();
+    setCameraMode(mode);
+  }
 
   async function allowCamera() {
     setPermissionError(false);
@@ -42,11 +47,36 @@ export function ScannerScreen({ onBack, onResult, footer }: Props) {
           What’s behind the code?
         </Text>
         <Text style={s.body}>
-          {productBarcodeOnly
+          {cameraMode === "ean13"
             ? "Point your camera at an EAN-13 product barcode."
-            : "Point your camera at a QR code or an EAN-13 barcode."}
+            : "Point your camera at a QR code."}
         </Text>
       </View>
+
+      <View style={a.modes}>
+        <Choice
+          label="QR code"
+          selected={cameraMode === "qr"}
+          disabled={vm.galleryBusy}
+          onPress={() => selectCameraMode("qr")}
+        />
+        <Choice
+          label="Product barcode"
+          selected={cameraMode === "ean13"}
+          disabled={vm.galleryBusy}
+          onPress={() => selectCameraMode("ean13")}
+        />
+      </View>
+      <AppButton
+        title={vm.galleryBusy ? "Reading photo…" : "Scan from gallery"}
+        icon="images-outline"
+        secondary
+        loading={vm.galleryBusy}
+        onPress={() => void vm.scanFromGallery()}
+      />
+      {vm.galleryError !== "" && (
+        <Notice tone="error" title="Gallery scan" message={vm.galleryError} />
+      )}
 
       {!permission && (
         <Text accessibilityLiveRegion="polite" style={s.body}>
@@ -87,13 +117,12 @@ export function ScannerScreen({ onBack, onResult, footer }: Props) {
         <>
           <View style={a.viewfinder}>
             <CameraView
-              key={scannerSettings.barcodeTypes.join(",")}
               style={StyleSheet.absoluteFill}
               facing="back"
               enableTorch={vm.torch}
               barcodeScannerSettings={scannerSettings}
               onBarcodeScanned={({ data, type }) => {
-                if (productBarcodeOnly && type !== "ean13") return;
+                if (type !== cameraMode) return;
                 vm.captureCode(data, type);
               }}
               onMountError={() => setCameraError(true)}
@@ -115,13 +144,7 @@ export function ScannerScreen({ onBack, onResult, footer }: Props) {
               onPress={vm.toggleTorch}
             />
           </View>
-          <AppButton
-            title={productBarcodeOnly ? "Scan QR codes and barcodes" : "Scan product barcode"}
-            secondary
-            icon="barcode-outline"
-            onPress={() => setProductBarcodeOnly((previous) => !previous)}
-          />
-          {!productBarcodeOnly && vm.emptyCode && (
+          {cameraMode === "qr" && vm.emptyCode && (
             <Notice
               tone="error"
               title="This QR code is empty"
@@ -140,6 +163,7 @@ export function ScannerScreen({ onBack, onResult, footer }: Props) {
 }
 
 const a = StyleSheet.create({
+  modes: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
   viewfinder: {
     height: 280,
     borderWidth: 1,

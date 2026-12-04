@@ -4,7 +4,8 @@ ScanGuard is a React Native app for previewing QR codes and EAN-13 product barco
 
 ## Features
 
-- Scan QR codes and EAN-13 barcodes with the phone camera. Preview website links and plain text, or search for a product by its barcode number.
+- Choose QR code or EAN-13 product barcode mode for the phone camera. Preview website links and plain text, or search for a product by its barcode number.
+- Use **Scan from gallery** to read either a QR code or an EAN-13 barcode from a photo or screenshot and open it in Scan Result.
 - Check website links against Google Safe Browsing. Security Report shows the verdict, any matched threat categories, and a retry option when the check fails. The lookup covers the scanned URL. Redirect destinations are outside the current check.
 - Review local link warnings for clues such as plain HTTP, known link shorteners, and look-alike domain names.
 - Review and remove known tracking parameters such as `utm_source`, `fbclid`, and `gclid`, then copy the cleaned link.
