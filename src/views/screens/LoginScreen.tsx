@@ -7,12 +7,11 @@ import {
   ScrollView,
   StyleSheet,
   Text,
-  TextInput,
   View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { AppButton, Notice, s, Tag } from "../components/UI";
-import { Input } from "../components/Details";
+import { Input, type InputRef } from "../components/Details";
 
 type Props = {
   onLogin: () => void;
@@ -23,7 +22,7 @@ export function LoginScreen({ onLogin, onRegister }: Props) {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
-  const passwordRef = React.useRef<TextInput>(null);
+  const passwordRef = React.useRef<InputRef>(null);
 
   function submit() {
     if (!email.includes("@")) {

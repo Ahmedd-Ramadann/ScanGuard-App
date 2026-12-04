@@ -38,7 +38,9 @@ type InputProps = {
   editable?: boolean;
 };
 
-export const Input = React.forwardRef<TextInput, InputProps>(function Input({
+export type InputRef = React.ComponentRef<typeof TextInput>;
+
+export const Input = React.forwardRef<InputRef, InputProps>(function Input({
   value,
   onChangeText,
   placeholder,
