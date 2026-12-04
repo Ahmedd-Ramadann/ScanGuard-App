@@ -31,7 +31,14 @@
           "backgroundColor": "#090B0E"
         }
       ],
-      "expo-sqlite"
+      "expo-sqlite",
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "Allow ScanGuard to scan QR codes.",
+          "recordAudioAndroid": false
+        }
+      ]
     ],
     "icon": "./assets/icon.png"
   }

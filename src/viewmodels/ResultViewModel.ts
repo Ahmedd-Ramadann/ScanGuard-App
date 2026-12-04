@@ -3,7 +3,9 @@ import * as Clipboard from "expo-clipboard";
 import { useAnalysis } from "./AnalysisProvider";
 
 export function useResultViewModel() {
-  const { currentScan } = useAnalysis();
+  const { currentScan, saveStatus } = useAnalysis();
+  const saveState =
+    saveStatus?.scanId === currentScan?.id ? saveStatus?.state : undefined;
   const [copyState, setCopyState] = useState<
     "idle" | "copying" | "copied" | "error"
   >("idle");
@@ -28,5 +30,5 @@ export function useResultViewModel() {
     timer.current = setTimeout(() => setCopyState("idle"), 3000);
   }
 
-  return { scan: currentScan, copyState, copyContent };
+  return { scan: currentScan, saveState, copyState, copyContent };
 }

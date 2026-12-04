@@ -1,5 +1,5 @@
 import React from "react";
-import { Platform, StyleSheet, Text, View } from "react-native";
+import { Alert, Linking, Platform, StyleSheet, Text, View } from "react-native";
 import { useResultViewModel } from "../../viewmodels/ResultViewModel";
 import {
   AppButton,
@@ -27,7 +27,6 @@ export function ScanResultScreen({ onBack, onScan, footer, onReport }: Props) {
       title="Scan result"
       subtitle="Take a look before you continue"
       onBack={onBack}
-      right={<Tag label="DEMO" />}
     />
   );
   if (!scan)
@@ -35,7 +34,7 @@ export function ScanResultScreen({ onBack, onScan, footer, onReport }: Props) {
       <Page footer={footer} header={header}>
         <Notice
           title="No scan selected"
-          message="Scan a sample code to preview its content here."
+          message="Scan a QR code or barcode to preview it here."
         />
         <AppButton title="Go to scanner" onPress={onScan} />
       </Page>
@@ -96,10 +95,6 @@ export function ScanResultScreen({ onBack, onScan, footer, onReport }: Props) {
             {isUrl ? "URL" : scan.kind === "text" ? "Text" : "Barcode"}
           </Text>
         </View>
-        <View style={r.metadata}>
-            <Text style={[s.small, r.metaLabel]}>Source</Text>
-          <Text style={r.metaValue}>Prototype sample</Text>
-        </View>
       </View>
 
       {isUrl ? (
@@ -121,18 +116,17 @@ export function ScanResultScreen({ onBack, onScan, footer, onReport }: Props) {
             secondary
           />
         </View>
+      ) : scan.kind === "barcode" ? (
+        <AppButton
+          title="Look up product"
+          onPress={() => void searchBarcode(scan.content)}
+          icon="search-outline"
+          secondary
+        />
       ) : (
         <Notice
-          title={
-            scan.kind === "text"
-              ? "Text content detected"
-              : "Barcode value detected"
-          }
-          message={
-            scan.kind === "text"
-              ? "This code contains plain text. You can select or copy the content below."
-              : "This preview shows the barcode number only. No product lookup has been performed."
-          }
+          title="Text content detected"
+          message="This code contains plain text. You can select or copy the content below."
         />
       )}
 
@@ -180,17 +174,29 @@ export function ScanResultScreen({ onBack, onScan, footer, onReport }: Props) {
           icon="scan-outline"
         />
       </View>
-      <View
-        style={[
-          s.row,
-          { justifyContent: "center", flexWrap: "wrap", rowGap: 4 },
-        ]}
-      >
-        <Icon name="lock-closed-outline" size={13} color={c.subtle} />
-        <Text style={s.small}>No links opened. No data uploaded.</Text>
-      </View>
+      {vm.saveState === "error" && (
+        <Notice
+          tone="error"
+          title="Couldn't confirm the save"
+          message="The scan is still available here. Check History before trying again."
+        />
+      )}
+      {(vm.saveState === "saving" || vm.saveState === "saved") && (
+        <Text accessibilityLiveRegion="polite" style={s.body}>
+          {vm.saveState === "saving" ? "Saving scan…" : "Saved to History"}
+        </Text>
+      )}
     </Page>
   );
+}
+
+async function searchBarcode(barcode: string) {
+  const query = encodeURIComponent(`"${barcode}"`);
+  try {
+    await Linking.openURL(`https://www.google.com/search?q=${query}`);
+  } catch {
+    Alert.alert("Couldn’t open the browser", "Copy the barcode number to search for it manually.");
+  }
 }
 
 const r = StyleSheet.create({

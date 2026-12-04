@@ -1,48 +1,74 @@
-import { useEffect, useRef, useState } from "react";
-import { ScanKind, ScanRecord } from "../model/types/ScanRecord";
-import { sampleFor } from "../model/data/sampleScans";
+import { useRef, useState } from "react";
+import { classifyQrContent } from "../model/services/ScanClassifier";
+import type { ScanRecord } from "../model/types/ScanRecord";
 
-export function useScannerViewModel(onResult: (scan: ScanRecord) => void) {
-  const [kind, setKind] = useState<ScanKind>("url");
-  const [state, setState] = useState<"ready" | "loading" | "error">("ready");
-  const [torch, setTorch] = useState(false);
-  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  useEffect(
-    () => () => {
-      if (timer.current) clearTimeout(timer.current);
-    },
-    [],
-  );
+const barcodeConfirmationDelayMs = 300;
+const barcodeConfirmationWindowMs = 2000;
 
-  function scan(shouldFail = false) {
-    if (state === "loading") return;
-    setState("loading");
-    timer.current = setTimeout(() => {
-      if (shouldFail) {
-        setState("error");
-        return;
-      }
-      setState("ready");
-      onResult({
-        ...sampleFor(kind),
-        id: `demo-${Date.now()}`,
-        scannedAt: new Date().toISOString(),
-      });
-    }, 1100);
+function hasValidEan13CheckDigit(data: string) {
+  if (!/^\d{13}$/.test(data)) return false;
+
+  let sum = 0;
+  for (let index = 0; index < data.length; index++) {
+    const weight = index % 2 === 0 ? 1 : 3;
+    sum += Number(data[index]) * weight;
   }
 
-  function selectKind(value: ScanKind) {
-    if (state === "loading") return;
-    setKind(value);
-    setState("ready");
+  return sum % 10 === 0;
+}
+
+export function useScannerViewModel(onResult: (scan: ScanRecord) => void) {
+  const [torch, setTorch] = useState(false);
+  const [emptyCode, setEmptyCode] = useState(false);
+  const captured = useRef(false);
+  const firstBarcodeRead = useRef<{ data: string; time: number } | null>(null);
+
+  function confirmBarcode(data: string, time: number) {
+    if (!hasValidEan13CheckDigit(data)) {
+      firstBarcodeRead.current = null;
+      return false;
+    }
+
+    const firstRead = firstBarcodeRead.current;
+    if (!firstRead || firstRead.data !== data || time - firstRead.time > barcodeConfirmationWindowMs) {
+      firstBarcodeRead.current = { data, time };
+      return false;
+    }
+
+    return time - firstRead.time >= barcodeConfirmationDelayMs;
+  }
+
+  function captureCode(data: string, type: string) {
+    if (captured.current) return;
+    if (type !== "qr" && type !== "ean13") return;
+
+    const isBarcode = type === "ean13";
+    const now = new Date();
+    if (isBarcode && !confirmBarcode(data, now.getTime())) return;
+
+    const description = isBarcode
+      ? { kind: "barcode" as const, title: "Product barcode" }
+      : classifyQrContent(data);
+
+    if (!description) {
+      setEmptyCode(true);
+      return;
+    }
+
+    captured.current = true;
+    onResult({
+      ...description,
+      id: `camera-${now.getTime()}`,
+      content: data,
+      format: isBarcode ? "EAN-13" : "QR Code",
+      scannedAt: now.toISOString(),
+    });
   }
 
   return {
-    kind,
-    state,
-    selectKind,
+    captureCode,
+    emptyCode,
     torch,
-    toggleTorch: () => setTorch(!torch),
-    scan,
+    toggleTorch: () => setTorch((previous) => !previous),
   };
 }

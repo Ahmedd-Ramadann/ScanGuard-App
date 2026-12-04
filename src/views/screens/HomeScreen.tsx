@@ -17,7 +17,6 @@ import {
   Icon,
   Page,
   s,
-  Tag,
 } from "../components/UI";
 import { colors as c } from "../theme/theme";
 
@@ -48,7 +47,7 @@ export function HomeScreen({ onScan, onResult, footer, onBackup }: Props) {
         )}
       </View>
       <Text style={s.small}>
-        Sample data only. Scans are not stored between sessions.
+        These controls demonstrate different views of the recent scans list.
       </Text>
     </DemoControls>
   );
@@ -79,7 +78,7 @@ export function HomeScreen({ onScan, onResult, footer, onBackup }: Props) {
       <Pressable
         accessibilityRole="button"
         accessibilityLabel="Start scanning"
-        accessibilityHint="Opens the sample code scanner."
+        accessibilityHint="Opens the QR code scanner."
         onPress={onScan}
         style={({ pressed }) => [
           h.hero,
@@ -133,7 +132,6 @@ export function HomeScreen({ onScan, onResult, footer, onBackup }: Props) {
           >
             Recent scans
           </Text>
-          <Tag label="SAMPLE DATA" />
         </View>
         {vm.state === "loading" && (
           <View
@@ -175,7 +173,7 @@ export function HomeScreen({ onScan, onResult, footer, onBackup }: Props) {
                 key={scan.id}
                 onPress={() => onResult(scan)}
                 accessibilityRole="button"
-                accessibilityLabel={`View sample ${scan.kind}: ${scan.title}`}
+                accessibilityLabel={`View ${scan.kind} scan: ${scan.title}`}
                 accessibilityHint="Opens the scan result preview."
                 style={({ pressed }) => [
                   h.scanRow,

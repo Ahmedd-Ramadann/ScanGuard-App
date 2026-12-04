@@ -1,20 +1,13 @@
-import React from "react";
-import { ActivityIndicator, StyleSheet, Text, View } from "react-native";
-import { ScanKind, ScanRecord } from "../../model/types/ScanRecord";
+import React, { useState } from "react";
+import { StyleSheet, Text, View } from "react-native";
+import { CameraView, useCameraPermissions } from "expo-camera";
+import type { BarcodeSettings } from "expo-camera";
+import type { ScanRecord } from "../../model/types/ScanRecord";
 import { useScannerViewModel } from "../../viewmodels/ScannerViewModel";
-import {
-  AppButton,
-  Choice,
-  DemoControls,
-  Header,
-  Icon,
-  IconButton,
-  Notice,
-  Page,
-  s,
-  Tag,
-} from "../components/UI";
+import { AppButton, Header, IconButton, Notice, Page, s } from "../components/UI";
 import { colors as c } from "../theme/theme";
+
+const scannerSettings: BarcodeSettings = { barcodeTypes: ["qr", "ean13"] };
 
 type Props = {
   onBack: () => void;
@@ -24,35 +17,23 @@ type Props = {
 
 export function ScannerScreen({ onBack, onResult, footer }: Props) {
   const vm = useScannerViewModel(onResult);
-  const controls = (
-    <DemoControls>
-      <Text style={s.body}>
-        This screen uses sample codes. Camera access and live decoding will be
-        added in a later phase.
-      </Text>
-      <AppButton
-        title="Simulate scan error"
-        secondary
-        loading={vm.state === "loading"}
-        onPress={() => vm.scan(true)}
-      />
-      <Text style={s.small}>
-        Close this panel to see the error message and retry.
-      </Text>
-    </DemoControls>
-  );
+  const [permission, requestPermission, getPermission] = useCameraPermissions();
+  const [permissionError, setPermissionError] = useState(false);
+  const [cameraError, setCameraError] = useState(false);
+  const [productBarcodeOnly, setProductBarcodeOnly] = useState(false);
+
+  async function allowCamera() {
+    setPermissionError(false);
+    try {
+      if (permission?.canAskAgain) await requestPermission();
+      else await getPermission();
+    } catch {
+      setPermissionError(true);
+    }
+  }
 
   return (
-    <Page
-      footer={footer}
-      header={
-        <Header
-          title="Scan a code"
-          onBack={onBack}
-          right={controls}
-        />
-      }
-    >
+    <Page footer={footer} header={<Header title="Scan a code" onBack={onBack} />}>
       <View style={{ gap: 8 }}>
         <Text
           accessibilityRole="header"
@@ -61,134 +42,118 @@ export function ScannerScreen({ onBack, onResult, footer }: Props) {
           What’s behind the code?
         </Text>
         <Text style={s.body}>
-          Put a QR code or barcode inside the frame.
+          {productBarcodeOnly
+            ? "Point your camera at an EAN-13 product barcode."
+            : "Point your camera at a QR code or an EAN-13 barcode."}
         </Text>
       </View>
 
-      <View style={[a.viewfinder, vm.torch && { backgroundColor: "#3F2932" }]}>
-        <View style={a.cameraTop}>
-          <Tag label="CAMERA PREVIEW" />
-          <View style={{ flex: 1 }} />
-          <Icon name="ellipse" size={7} color={c.accent} />
-        </View>
-        <View
-          style={a.target}
-          accessible
-          accessibilityLabel={`Simulated camera viewfinder showing a sample ${vm.kind === "barcode" ? "barcode" : "QR code"}${vm.state === "loading" ? ", reading code" : ""}`}
-          accessibilityState={{ busy: vm.state === "loading" }}
-          accessibilityLiveRegion="polite"
-        >
-          <View style={[a.corner, a.topLeft]} />
-          <View style={[a.corner, a.topRight]} />
-          <View style={[a.corner, a.bottomLeft]} />
-          <View style={[a.corner, a.bottomRight]} />
-          <View style={a.artwork}>
-            <Icon
-              name={
-                vm.kind === "barcode" ? "barcode-outline" : "qr-code-outline"
-              }
-              size={124}
-              color={c.accentSoft}
-            />
-          </View>
-          <View style={a.scanLine} />
-          {vm.state === "loading" && (
-            <View style={a.scanOverlay}>
-              <ActivityIndicator size="large" color={c.accentSoft} />
-            </View>
-          )}
-        </View>
-        <View style={a.cameraBottom}>
-          <View style={{ flex: 1, minWidth: 0 }}>
-            <Text style={a.cameraLabel}>
-              {vm.state === "loading"
-                ? "Reading sample code…"
-                : "Keep the code inside the frame"}
-            </Text>
-            {vm.torch && (
-              <Text style={a.cameraCaption}>Flashlight preview on</Text>
-            )}
-          </View>
-          <IconButton
-            name={vm.torch ? "flash" : "flash-outline"}
-            label={`${vm.torch ? "Turn off" : "Turn on"} flashlight preview`}
-            active={vm.torch}
-            toggle
-            onPress={vm.toggleTorch}
+      {!permission && (
+        <Text accessibilityLiveRegion="polite" style={s.body}>
+          Checking camera permission…
+        </Text>
+      )}
+
+      {permission && !permission.granted && (
+        <View style={{ gap: 12 }}>
+          <Notice
+            tone={permissionError ? "error" : "neutral"}
+            title="Camera access needed"
+            message={
+              permission.canAskAgain
+                ? "Allow camera access to scan a code."
+                : "Allow camera access in your device or browser settings, then tap Check permission."
+            }
+          />
+          <AppButton
+            title={permission.canAskAgain ? "Allow camera access" : "Check permission"}
+            onPress={() => void allowCamera()}
           />
         </View>
-      </View>
-
-      <View style={{ gap: 12 }}>
-        <View style={s.row}>
-          <Text style={[s.eyebrow, { flex: 1 }]}>CHOOSE A SAMPLE</Text>
-          <Text style={s.small}>UI prototype</Text>
-        </View>
-        <View style={s.row}>
-          {(["url", "text", "barcode"] as ScanKind[]).map((kind) => (
-            <Choice
-              key={kind}
-              label={
-                kind === "url"
-                  ? "Website"
-                  : kind === "text"
-                    ? "Text"
-                    : "Barcode"
-              }
-              selected={vm.kind === kind}
-              disabled={vm.state === "loading"}
-              onPress={() => vm.selectKind(kind)}
-            />
-          ))}
-        </View>
-        <AppButton
-          title={
-            vm.state === "loading"
-              ? "Reading code…"
-              : vm.state === "error"
-                ? "Try scanning again"
-                : "Scan sample code"
-          }
-          loading={vm.state === "loading"}
-          onPress={() => vm.scan()}
-          icon="scan-outline"
-        />
-      </View>
-
-      {vm.state === "error" ? (
-        <Notice
-          tone="error"
-          title="We couldn’t read that code"
-          message="Keep the code inside the frame and try scanning again."
-        />
-      ) : (
-        <Notice
-          title="Your next step is your choice"
-          message="We’ll show you the content first. Nothing opens automatically."
-        />
       )}
+
+      {permission?.granted && cameraError && (
+        <View style={{ gap: 12 }}>
+          <Notice
+            tone="error"
+            title="Couldn't start the camera"
+            message="Close any other app using the camera and try again."
+          />
+          <AppButton title="Try again" onPress={() => setCameraError(false)} />
+        </View>
+      )}
+
+      {permission?.granted && !cameraError && (
+        <>
+          <View style={a.viewfinder}>
+            <CameraView
+              key={scannerSettings.barcodeTypes.join(",")}
+              style={StyleSheet.absoluteFill}
+              facing="back"
+              enableTorch={vm.torch}
+              barcodeScannerSettings={scannerSettings}
+              onBarcodeScanned={({ data, type }) => {
+                if (productBarcodeOnly && type !== "ean13") return;
+                vm.captureCode(data, type);
+              }}
+              onMountError={() => setCameraError(true)}
+            />
+            <View pointerEvents="none" style={a.target}>
+              <View style={[a.corner, a.topLeft]} />
+              <View style={[a.corner, a.topRight]} />
+              <View style={[a.corner, a.bottomLeft]} />
+              <View style={[a.corner, a.bottomRight]} />
+            </View>
+          </View>
+          <View style={[s.row, { justifyContent: "space-between" }]}>
+            <Text style={[s.body, { flex: 1 }]}>Hold the whole code steady inside the frame.</Text>
+            <IconButton
+              name={vm.torch ? "flash" : "flash-outline"}
+              label={vm.torch ? "Turn off flashlight" : "Turn on flashlight"}
+              active={vm.torch}
+              toggle
+              onPress={vm.toggleTorch}
+            />
+          </View>
+          <AppButton
+            title={productBarcodeOnly ? "Scan QR codes and barcodes" : "Scan product barcode"}
+            secondary
+            icon="barcode-outline"
+            onPress={() => setProductBarcodeOnly((previous) => !previous)}
+          />
+          {!productBarcodeOnly && vm.emptyCode && (
+            <Notice
+              tone="error"
+              title="This QR code is empty"
+              message="Try scanning a different code."
+            />
+          )}
+        </>
+      )}
+
+      <Notice
+        title="Preview the content first"
+        message="Scanned links stay closed until you choose to open them."
+      />
     </Page>
   );
 }
 
 const a = StyleSheet.create({
   viewfinder: {
+    height: 280,
     borderWidth: 1,
     borderColor: c.border,
     borderRadius: 26,
-    backgroundColor: "#21131A",
-    padding: 18,
-    gap: 26,
-    overflow: "hidden",
-  },
-  cameraTop: { flexDirection: "row", alignItems: "center", gap: 8 },
-  target: {
-    width: "80%",
-    maxWidth: 250,
-    aspectRatio: 1,
-    alignSelf: "center",
+    backgroundColor: c.surface,
     alignItems: "center",
     justifyContent: "center",
+    overflow: "hidden",
+  },
+  target: {
+    width: "75%",
+    maxWidth: 210,
+    aspectRatio: 1,
   },
   corner: {
     position: "absolute",
@@ -224,33 +189,4 @@ const a = StyleSheet.create({
     borderBottomWidth: 3,
     borderBottomRightRadius: 13,
   },
-  artwork: { opacity: 0.6, transform: [{ rotate: "-6deg" }] },
-  scanLine: {
-    position: "absolute",
-    left: 10,
-    right: 10,
-    top: "50%",
-    height: 2,
-    backgroundColor: c.accentSoft,
-    opacity: 0.8,
-  },
-  scanOverlay: {
-    position: "absolute",
-    top: 0,
-    right: 0,
-    bottom: 0,
-    left: 0,
-    backgroundColor: "#21131AC0",
-    alignItems: "center",
-    justifyContent: "center",
-    borderRadius: 13,
-  },
-  cameraBottom: { flexDirection: "row", alignItems: "center", gap: 8 },
-  cameraLabel: {
-    color: c.text,
-    fontSize: 12,
-    fontWeight: "500",
-    lineHeight: 18,
-  },
-  cameraCaption: { color: c.muted, fontSize: 10, lineHeight: 16, marginTop: 3 },
 });
