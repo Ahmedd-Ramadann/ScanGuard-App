@@ -1,27 +1,66 @@
-import { useState } from "react";
-import { ScanRecord } from "../model/types/ScanRecord";
-import { sampleScans } from "../model/data/sampleScans";
+import { useRef, useState } from "react";
+import type { ScanRecord } from "../model/types/ScanRecord";
+import { insertScan, listScans, removeScan } from "../services/scans";
+
+type HistoryState = "loading" | "ready" | "error";
+type SaveStatus = {
+  scanId: string;
+  state: "saving" | "saved" | "error";
+};
 
 export function useAnalysisViewModel() {
   const [currentScan, setCurrentScan] = useState<ScanRecord | null>(null);
-  const [records, setRecords] = useState<ScanRecord[]>(sampleScans);
+  const [records, setRecords] = useState<ScanRecord[]>([]);
+  const [historyState, setHistoryState] = useState<HistoryState>("ready");
+  const [saveStatus, setSaveStatus] = useState<SaveStatus | null>(null);
+  const historyRequest = useRef(0);
   const [backup, setBackup] = useState<ScanRecord[] | null>(null);
   const [backupDate, setBackupDate] = useState("");
-  function saveScan(scan: ScanRecord) {
+
+  async function loadHistory() {
+    // A newer refresh takes priority over any earlier request.
+    const request = ++historyRequest.current;
+    setHistoryState("loading");
+    try {
+      const savedScans = await listScans();
+      if (request !== historyRequest.current) return;
+      setRecords(savedScans);
+      setHistoryState("ready");
+    } catch {
+      if (request === historyRequest.current) setHistoryState("error");
+    }
+  }
+
+  async function saveScan(scan: ScanRecord) {
     setCurrentScan(scan);
-    setRecords((previous) => [
-      scan,
-      ...previous.filter((item) => item.id !== scan.id),
-    ]);
+    setSaveStatus({ scanId: scan.id, state: "saving" });
+
+    let state: "saved" | "error" = "saved";
+    try {
+      await insertScan(scan);
+      void loadHistory();
+    } catch {
+      state = "error";
+    }
+
+    setSaveStatus((previous) =>
+      previous?.scanId === scan.id ? { scanId: scan.id, state } : previous,
+    );
   }
-  function deleteScan(id: string) {
+
+  async function deleteScan(id: string) {
+    await removeScan(id);
     setRecords((previous) => previous.filter((item) => item.id !== id));
+    void loadHistory();
   }
+
   return {
     currentScan,
     setCurrentScan,
     records,
-    setRecords,
+    historyState,
+    loadHistory,
+    saveStatus,
     saveScan,
     deleteScan,
     backup,

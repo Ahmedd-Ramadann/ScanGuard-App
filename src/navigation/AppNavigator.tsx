@@ -48,14 +48,17 @@ export function AppNavigator() {
     return () => sub.remove();
   }, [stack]);
   function result(scan: ScanRecord, save = false) {
-    if (save) data.saveScan(scan);
+    if (save) void data.saveScan(scan);
     else data.setCurrentScan(scan);
     go("result");
   }
   if (route === "login")
     return (
       <LoginScreen
-        onLogin={() => setStack(["home"])}
+        onLogin={() => {
+          setStack(["home"]);
+          void data.loadHistory();
+        }}
         onRegister={() => setStack(["register"])}
       />
     );
@@ -81,7 +84,10 @@ export function AppNavigator() {
           accessibilityLabel={tab.title}
           accessibilityHint={`Switches to the ${tab.title} screen.`}
           accessibilityState={{ selected: route === tab.route }}
-          onPress={() => setStack([tab.route])}
+          onPress={() => {
+            setStack([tab.route]);
+            if (tab.route === "history") void data.loadHistory();
+          }}
           style={({ pressed }) => [
             styles.tab,
             pressed && styles.tabPressed,

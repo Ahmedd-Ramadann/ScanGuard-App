@@ -3,7 +3,7 @@ import { FlatList, Pressable, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { ScanRecord } from "../../model/types/ScanRecord";
 import { useHistoryViewModel } from "../../viewmodels/HistoryViewModel";
-import { Header, Choice, Icon, s } from "../components/UI";
+import { AppButton, Header, Choice, Icon, Notice, s } from "../components/UI";
 import { Input, ScreenProps } from "../components/Details";
 import { colors as c } from "../theme/theme";
 export function HistoryScreen({
@@ -46,9 +46,24 @@ export function HistoryScreen({
             />
           ))}
         </View>
-        <Text accessibilityLiveRegion="polite" style={s.body}>
-          {vm.visible.length} {vm.visible.length === 1 ? "scan" : "scans"}
-        </Text>
+        {vm.historyState === "loading" ? (
+          <Text accessibilityLiveRegion="polite" style={s.body}>
+            Loading scan history…
+          </Text>
+        ) : vm.historyState === "error" ? (
+          <View style={{ gap: 12 }}>
+            <Notice
+              tone="error"
+              title="Couldn't load scan history"
+              message="Check your connection and try again."
+            />
+            <AppButton title="Try again" onPress={vm.loadHistory} secondary />
+          </View>
+        ) : (
+          <Text accessibilityLiveRegion="polite" style={s.body}>
+            {vm.visible.length} {vm.visible.length === 1 ? "scan" : "scans"}
+          </Text>
+        )}
       </View>
       <FlatList
         style={styles.list}
@@ -96,13 +111,15 @@ export function HistoryScreen({
           </Pressable>
         )}
         ListEmptyComponent={
-          <View style={[s.card, styles.emptyCard]}>
-            <Icon name="search-outline" size={32} color={c.muted} />
-            <Text style={s.sectionTitle}>No scans found</Text>
-            <Text style={s.body}>
-              Try another search or scan a sample code.
-            </Text>
-          </View>
+          vm.historyState === "ready" ? (
+            <View style={[s.card, styles.emptyCard]}>
+              <Icon name="search-outline" size={32} color={c.muted} />
+              <Text style={s.sectionTitle}>No scans found</Text>
+              <Text style={s.body}>
+                Try another search or scan a sample code.
+              </Text>
+            </View>
+          ) : undefined
         }
       />
       {footer}

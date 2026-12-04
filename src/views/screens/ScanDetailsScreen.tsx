@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { Text, View } from "react-native";
 import { useAnalysis } from "../../viewmodels/AnalysisProvider";
 import { Page, Header, AppButton, Notice, Tag, s } from "../components/UI";
@@ -10,12 +10,35 @@ export function ScanDetailsScreen({
 }: ScreenProps & { onReport: () => void }) {
   const { currentScan: scan, deleteScan } = useAnalysis();
   const [confirm, setConfirm] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState(false);
+  const active = useRef(false);
+
+  useEffect(() => {
+    active.current = true;
+    return () => { active.current = false; };
+  }, []);
+
+  async function confirmDelete() {
+    if (!scan || deleting) return;
+    setDeleting(true);
+    setDeleteError(false);
+    try {
+      await deleteScan(scan.id);
+      if (active.current) onBack();
+    } catch {
+      if (active.current) setDeleteError(true);
+    } finally {
+      if (active.current) setDeleting(false);
+    }
+  }
+
   return (
     <Page
       header={<Header title="Scan details" onBack={onBack} />}
       footer={footer}
     >
-      <Tag label="SESSION RECORD" />
+      <Tag label="SAVED SCAN" />
       <Text style={s.title}>{scan?.title || "No scan selected"}</Text>
       {scan && (
         <>
@@ -38,19 +61,28 @@ export function ScanDetailsScreen({
             <View style={s.card}>
               <Text style={s.sectionTitle}>Delete this scan?</Text>
               <Text style={s.body}>
-                This removes it from the current demo session.
+                This removes the scan from your saved history.
               </Text>
+              {deleteError && (
+                <Notice
+                  tone="error"
+                  title="Couldn't delete this scan"
+                  message="Check your connection and try again."
+                />
+              )}
               <AppButton
                 title="Confirm delete"
-                onPress={() => {
-                  deleteScan(scan.id);
-                  onBack();
-                }}
+                loading={deleting}
+                onPress={confirmDelete}
               />
               <AppButton
                 secondary
                 title="Cancel"
-                onPress={() => setConfirm(false)}
+                disabled={deleting}
+                onPress={() => {
+                  setDeleteError(false);
+                  setConfirm(false);
+                }}
               />
             </View>
           ) : (
@@ -62,10 +94,6 @@ export function ScanDetailsScreen({
           )}
         </>
       )}
-      <Notice
-        title="Session storage"
-        message="This prototype keeps records in memory. Reloading the app resets the sample data."
-      />
     </Page>
   );
 }

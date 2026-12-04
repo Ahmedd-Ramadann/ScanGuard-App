@@ -180,15 +180,18 @@ export function ScanResultScreen({ onBack, onScan, footer, onReport }: Props) {
           icon="scan-outline"
         />
       </View>
-      <View
-        style={[
-          s.row,
-          { justifyContent: "center", flexWrap: "wrap", rowGap: 4 },
-        ]}
-      >
-        <Icon name="lock-closed-outline" size={13} color={c.subtle} />
-        <Text style={s.small}>No links opened. No data uploaded.</Text>
-      </View>
+      {vm.saveState === "error" && (
+        <Notice
+          tone="error"
+          title="Couldn't confirm the save"
+          message="The scan is still available here. Check History before trying again."
+        />
+      )}
+      {(vm.saveState === "saving" || vm.saveState === "saved") && (
+        <Text accessibilityLiveRegion="polite" style={s.body}>
+          {vm.saveState === "saving" ? "Saving scan…" : "Saved to History"}
+        </Text>
+      )}
     </Page>
   );
 }

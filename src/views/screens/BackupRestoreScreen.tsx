@@ -28,9 +28,10 @@ export function BackupRestoreScreen({ onBack, footer }: ScreenProps) {
     });
   }
   function restore() {
+    const snapshot = data.backup;
+    if (!snapshot) return;
     request.run(() => {
-      if (data.backup) data.setRecords([...data.backup]);
-      setMessage("Demo records restored.");
+      setMessage("Demo restore preview: " + snapshot.length + " saved records.");
       setConfirm(false);
     });
   }
@@ -97,7 +98,7 @@ export function BackupRestoreScreen({ onBack, footer }: ScreenProps) {
       />
       {confirm && (
         <View style={s.card}>
-          <Text style={s.label}>Replace the current session records?</Text>
+          <Text style={s.label}>Preview the records in this demo backup?</Text>
           <AppButton
             title="Confirm restore"
             disabled={busy}

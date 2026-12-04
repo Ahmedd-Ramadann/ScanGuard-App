@@ -3,8 +3,11 @@ import { useAnalysis } from "./AnalysisProvider";
 import { LoadState } from "../model/types/ScanRecord";
 
 export function useHomeViewModel() {
-  const { records } = useAnalysis();
-  const [state, setState] = useState<LoadState>("ready");
+  const { records, historyState, loadHistory } = useAnalysis();
+  const [demoState, setDemoState] = useState<LoadState | null>(null);
+  const state = demoState ?? (
+    historyState === "ready" && records.length === 0 ? "empty" : historyState
+  );
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   useEffect(
     () => () => {
@@ -15,12 +18,16 @@ export function useHomeViewModel() {
 
   function changeState(next: LoadState) {
     if (timer.current) clearTimeout(timer.current);
-    setState(next);
+    setDemoState(next);
   }
 
   function retry() {
+    if (demoState === null) {
+      void loadHistory();
+      return;
+    }
     changeState("loading");
-    timer.current = setTimeout(() => setState("ready"), 800);
+    timer.current = setTimeout(() => setDemoState(null), 800);
   }
 
   return {

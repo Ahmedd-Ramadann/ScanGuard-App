@@ -1,4 +1,5 @@
-﻿import React, { useState } from "react";
+﻿import { signIn } from "../../services/auth";
+import React, { useState } from "react";
 import {
   Image,
   KeyboardAvoidingView,
@@ -24,18 +25,26 @@ export function LoginScreen({ onLogin, onRegister }: Props) {
   const [error, setError] = useState("");
   const passwordRef = React.useRef<InputRef>(null);
 
-  function submit() {
-    if (!email.includes("@")) {
-      setError("Enter a valid email address.");
-      return;
-    }
-    if (password.length < 6) {
-      setError("Password must contain at least 6 characters.");
-      return;
-    }
-    setError("");
-    onLogin();
+async function submit() {
+  if (!email.trim().includes("@")) {
+    setError("Enter a valid email address.");
+    return;
   }
+
+  if (password.length < 6) {
+    setError("Password must contain at least 6 characters.");
+    return;
+  }
+
+  setError("");
+
+  try {
+    await signIn(email, password);
+    onLogin();
+  } catch {
+    setError("Couldn't sign in. Check your email, password, and connection.");
+  }
+}
 
   return (
     <SafeAreaView
