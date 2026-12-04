@@ -6,9 +6,10 @@ ScanGuard is a React Native app for previewing QR codes and EAN-13 product barco
 
 - Scan QR codes and EAN-13 barcodes with the phone camera. Preview website links and plain text, or search for a product by its barcode number.
 - Check website links against Google Safe Browsing. Security Report shows the verdict, any matched threat categories, and a retry option when the check fails. The lookup covers the scanned URL. Redirect destinations are outside the current check.
+- Review local link warnings for clues such as plain HTTP, known link shorteners, and look-alike domain names.
 - Review and remove known tracking parameters such as `utm_source`, `fbclid`, and `gclid`, then copy the cleaned link.
-- Save scans to your account and use History to search, filter, view, or delete them.
-- Generate QR codes from text or a link, save them to your account, and share them as PNG images on supported devices.
+- Save scans to your account. Search History by title, scanned content, or format, then filter by website link, text, or barcode. Open a saved scan to view its details or confirm deletion.
+- Generate QR codes from text or a link. Reopen or reuse saved codes, and save or share PNG images on supported devices.
 - Register, sign in, and sign out. From Home, open Account to view your profile and optionally add or remove a photo.
 
 **In progress:** Backup & Restore currently runs as a demo. Google Drive backup and restore are pending.
@@ -22,6 +23,10 @@ ScanGuard is a React Native app for previewing QR codes and EAN-13 product barco
 | Hatem Ahmed | Scan Details, Clean Link, Backup & Restore |
 
 Ahmed also connected registration and sign-out to Supabase, added the Account screen and profile photos, and integrated Google Safe Browsing for Scan Result and Security Report.
+
+Abood added local URL warnings and readable threat labels to Security Report, expanded History search and filters, and built the saved QR list and PNG saving and sharing.
+
+Hatem built the Scan Details and Clean Link screens and the Backup & Restore prototype.
 
 ## Run locally
 
