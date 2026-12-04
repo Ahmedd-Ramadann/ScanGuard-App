@@ -21,6 +21,7 @@ export function QrGeneratorScreen({ onBack, footer }: ScreenProps) {
         value={vm.text}
         onChangeText={vm.changeText}
         autoCapitalize="sentences"
+        editable={vm.saveState !== "saving"}
         multiline
       />
       <Text
@@ -31,7 +32,11 @@ export function QrGeneratorScreen({ onBack, footer }: ScreenProps) {
       {vm.error !== "" && (
         <Notice title="Check your input" message={vm.error} tone="error" />
       )}
-      <AppButton title="Generate QR code" onPress={vm.generate} />
+      <AppButton
+        title="Generate QR code"
+        onPress={vm.generate}
+        disabled={vm.saveState === "saving"}
+      />
       {vm.matrix.length ? (
         <View style={s.card}>
           <View
@@ -60,7 +65,32 @@ export function QrGeneratorScreen({ onBack, footer }: ScreenProps) {
               </View>
             ))}
           </View>
-          <Text style={s.small}>Generated on this device. No upload.</Text>
+          <AppButton
+            title={
+              vm.saveState === "saved"
+                ? "QR code saved"
+                : vm.saveState === "saving"
+                  ? "Saving QR code…"
+                  : vm.saveState === "error"
+                    ? "Try saving again"
+                    : "Save QR code"
+            }
+            onPress={vm.saveQr}
+            loading={vm.saveState === "saving"}
+            disabled={vm.saveState === "saved"}
+          />
+          {vm.saveState === "saved" && (
+            <Text accessibilityLiveRegion="polite" style={s.body}>
+              Saved to your account.
+            </Text>
+          )}
+          {vm.saveState === "error" && (
+            <Notice
+              tone="error"
+              title="Couldn’t confirm the QR save"
+              message="Check your connection and try again."
+            />
+          )}
           <AppButton
             title="Preview sharing"
             secondary

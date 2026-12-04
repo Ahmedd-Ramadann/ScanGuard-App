@@ -21,19 +21,24 @@ function scanTitle(row: ScanRow) {
 }
 
 export async function insertScan(scan: ScanRecord) {
-  const { error } = await supabase.from("scan_records").insert({
-    raw_value: scan.content,
-    code_format: scan.format,
-    payload_type: scan.kind,
-  });
+  const { data, error } = await supabase
+    .from("scan_records")
+    .insert({
+      raw_value: scan.content,
+      code_format: scan.format,
+      payload_type: scan.kind,
+    })
+    .select("id::text")
+    .single();
 
   if (error) throw error;
+  return data.id;
 }
 
 export async function listScans(): Promise<ScanRecord[]> {
   const { data, error } = await supabase
     .from("scan_records")
-    .select("id, raw_value, code_format, payload_type, created_at")
+    .select("id::text, raw_value, code_format, payload_type, created_at")
     .order("created_at", { ascending: false })
     .order("id", { ascending: false });
 

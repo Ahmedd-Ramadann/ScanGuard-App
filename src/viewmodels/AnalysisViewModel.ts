@@ -35,17 +35,20 @@ export function useAnalysisViewModel() {
     setCurrentScan(scan);
     setSaveStatus({ scanId: scan.id, state: "saving" });
 
-    let state: "saved" | "error" = "saved";
     try {
-      await insertScan(scan);
+      const savedId = await insertScan(scan);
+      setCurrentScan((previous) =>
+        previous?.id === scan.id ? { ...previous, id: savedId } : previous,
+      );
+      setSaveStatus((previous) =>
+        previous?.scanId === scan.id ? { scanId: savedId, state: "saved" } : previous,
+      );
       void loadHistory();
     } catch {
-      state = "error";
+      setSaveStatus((previous) =>
+        previous?.scanId === scan.id ? { scanId: scan.id, state: "error" } : previous,
+      );
     }
-
-    setSaveStatus((previous) =>
-      previous?.scanId === scan.id ? { scanId: scan.id, state } : previous,
-    );
   }
 
   async function deleteScan(id: string) {

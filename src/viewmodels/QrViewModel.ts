@@ -1,17 +1,28 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import qrcode from "qrcode-generator";
+import { insertGeneratedQr } from "../services/generatedQrs";
+
+type SaveState = "idle" | "saving" | "saved" | "error";
+
 export function useQrViewModel() {
   const [text, setText] = useState("");
   const [matrix, setMatrix] = useState<boolean[][]>([]);
   const [error, setError] = useState("");
   const [shared, setShared] = useState(false);
+  const [saveState, setSaveState] = useState<SaveState>("idle");
+  const saveInFlight = useRef(false);
+
   function changeText(value: string) {
+    if (saveInFlight.current) return;
     setText(value);
     setMatrix([]);
     setError("");
     setShared(false);
+    setSaveState("idle");
   }
+
   function generate() {
+    if (saveInFlight.current) return;
     if (!text.trim()) {
       setError("Enter a link or text first.");
       return;
@@ -31,7 +42,7 @@ export function useQrViewModel() {
         }
         return bytes;
       };
-    const code = qrcode(0, "M");
+      const code = qrcode(0, "M");
       code.addData(text.trim());
       code.make();
       const rows = [];
@@ -48,5 +59,20 @@ export function useQrViewModel() {
       setError("Unable to generate this code. Try shorter text.");
     }
   }
-  return { text, changeText, matrix, error, generate, shared, setShared };
+  async function saveQr() {
+    if (!matrix.length || saveInFlight.current || saveState === "saved") return;
+
+    saveInFlight.current = true;
+    setSaveState("saving");
+    try {
+      await insertGeneratedQr(text.trim());
+      setSaveState("saved");
+    } catch {
+      setSaveState("error");
+    } finally {
+      saveInFlight.current = false;
+    }
+  }
+
+  return { text, changeText, matrix, error, generate, shared, setShared, saveQr, saveState };
 }
