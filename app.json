@@ -39,7 +39,14 @@
           "recordAudioAndroid": false
         }
       ],
-      "expo-sharing"
+      "expo-sharing",
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Allow ScanGuard to choose a profile photo.",
+          "microphonePermission": false
+        }
+      ]
     ],
     "icon": "./assets/icon.png"
   }

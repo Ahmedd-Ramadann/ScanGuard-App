@@ -122,11 +122,13 @@ export function Header({
   title,
   subtitle,
   onBack,
+  leading,
   right,
 }: {
   title: string;
   subtitle?: string;
   onBack?: () => void;
+  leading?: React.ReactNode;
   right?: React.ReactNode;
 }) {
   return (
@@ -134,6 +136,7 @@ export function Header({
       {onBack && (
         <IconButton name="arrow-back" label="Go back" onPress={onBack} />
       )}
+      {leading}
       <View style={{ flex: 1, minWidth: 0, gap: 3 }}>
         <Text accessibilityRole="header" style={s.headerTitle}>
           {title}
