@@ -1,12 +1,15 @@
 // Unit tests for Hatem's Phase 2 logic (Jest, as in Lab 07).
 import { describe, expect, test } from "@jest/globals";
 import { validateLink } from "../src/viewmodels/CleanLinkViewModel";
+import { DRIVE_SCOPE, readSignInResult } from "../src/model/services/GoogleDriveService";
 import {
-  DRIVE_SCOPE,
-  isRecordList,
-  readSignInResult,
-} from "../src/model/services/GoogleDriveService";
-import { formatDate } from "../src/viewmodels/ScanDetailsViewModel";
+  backupFileName,
+  isBackupFile,
+  missingItems,
+  ownerError,
+  scanKey,
+} from "../src/model/services/BackupFile";
+import { formatDate, securityText } from "../src/viewmodels/ScanDetailsViewModel";
 
 // Test 1: Clean Link validation
 describe("validateLink", () => {
@@ -28,27 +31,36 @@ describe("validateLink", () => {
   });
 });
 
-// Test 2: checking a Google Drive backup file before restoring it
-describe("isRecordList", () => {
-  const good = {
+// Test 2: Google Drive backup file — checks before restoring
+describe("Google Drive backup", () => {
+  const scan = {
     id: "1",
     kind: "url",
-    title: "Example",
+    format: "QR Code",
     content: "https://example.com",
-    format: "QR",
     scannedAt: "2026-12-02T10:00:00.000Z",
+    analysis: { originalUrl: "https://example.com", status: "no_known_threats", threatType: null, checkedAt: null },
   };
-  test("accepts a valid backup", () => {
-    expect(isRecordList([good])).toBe(true);
-    expect(isRecordList([])).toBe(true);
+  const file = { version: 2, ownerId: "user-a", createdAt: "2026-12-07T00:00:00.000Z", scans: [scan], qrs: [{ content: "hi", createdAt: "2026-12-01T00:00:00.000Z" }] };
+
+  test("accepts a valid backup file and rejects broken ones", () => {
+    expect(isBackupFile(file)).toBe(true);
+    expect(isBackupFile([scan])).toBe(false); // old format / not a backup
+    expect(isBackupFile({ ...file, ownerId: undefined })).toBe(false);
+    expect(isBackupFile({ ...file, scans: [{ ...scan, kind: "video" }] })).toBe(false);
   });
-  test("rejects data that is not a list", () => {
-    expect(isRecordList({ records: [good] })).toBe(false);
-    expect(isRecordList(null)).toBe(false);
+  test("keeps one backup per ScanGuard account", () => {
+    expect(backupFileName("user-a")).not.toBe(backupFileName("user-b"));
+    expect(ownerError(file as any, "user-a")).toBe("");
+    expect(ownerError(file as any, "user-b")).toBe(
+      "This backup belongs to a different ScanGuard account, so it cannot be restored here.",
+    );
   });
-  test("rejects a record with a missing or wrong field", () => {
-    expect(isRecordList([{ ...good, id: 5 }])).toBe(false);
-    expect(isRecordList([{ ...good, kind: "video" }])).toBe(false);
+  test("restores only what is missing (no duplicates)", () => {
+    const other = { ...scan, id: "2", content: "https://other.com" };
+    expect(missingItems([scan, other], [{ ...scan, id: "99" }], scanKey)).toEqual([other]);
+    expect(missingItems([scan, scan], [scan], scanKey)).toEqual([scan]);
+    expect(missingItems([scan], [scan], scanKey)).toEqual([]);
   });
   test("reads the Google sign-in result from the address", () => {
     const scope = encodeURIComponent(DRIVE_SCOPE);
@@ -61,8 +73,8 @@ describe("isRecordList", () => {
   });
 });
 
-// Test 3: Scan Details date display
-describe("formatDate", () => {
+// Test 3: Scan Details date and security result
+describe("Scan Details", () => {
   test("shows a readable date for a valid value", () => {
     const value = "2026-12-02T10:00:00.000Z";
     expect(formatDate(value)).toBe(new Date(value).toLocaleString());
@@ -70,5 +82,12 @@ describe("formatDate", () => {
   test("shows 'Unknown date' for a damaged value", () => {
     expect(formatDate("not-a-date")).toBe("Unknown date");
     expect(formatDate("")).toBe("Unknown date");
+  });
+  test("shows the saved security result", () => {
+    expect(securityText(null)).toBe("Not checked yet");
+    expect(securityText({ safe_browsing_status: "no_known_threats", threat_type: null })).toBe("No known threats found");
+    expect(securityText({ safe_browsing_status: "threat_detected", threat_type: "MALWARE" })).toBe(
+      "Threat detected: Malware (harmful software)",
+    );
   });
 });

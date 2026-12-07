@@ -1,12 +1,11 @@
-import { ScanRecord } from "../types/ScanRecord";
+import { BackupFile, isBackupFile } from "./BackupFile";
 
 // Google Drive REST API, called with fetch (same pattern as Lab 05):
 // send headers + JSON body, check res.ok, turn bad status codes into errors.
 // The backup lives in the hidden "appDataFolder", so the app can only see
-// its own file, never the user's other Drive files.
+// its own files, never the user's other Drive files.
 const DRIVE_URL = "https://www.googleapis.com/drive/v3/files";
 const UPLOAD_URL = "https://www.googleapis.com/upload/drive/v3/files";
-const BACKUP_NAME = "scanguard-backup.json";
 
 // Smallest Drive permission: only the app's own hidden backup folder.
 export const DRIVE_SCOPE = "https://www.googleapis.com/auth/drive.appdata";
@@ -74,9 +73,9 @@ async function request(url: string, token: string, options: RequestInit = {}) {
   return res;
 }
 
-// GET: find the newest backup file, or null if there is none yet.
-export async function findBackup(token: string): Promise<DriveBackupInfo | null> {
-  const query = encodeURIComponent(`name='${BACKUP_NAME}'`);
+// GET: find the newest backup file with this name, or null if there is none.
+export async function findBackup(token: string, name: string): Promise<DriveBackupInfo | null> {
+  const query = encodeURIComponent(`name='${name}'`);
   const res = await request(
     `${DRIVE_URL}?spaces=appDataFolder&q=${query}&orderBy=modifiedTime desc&fields=files(id,modifiedTime)`,
     token,
@@ -86,13 +85,13 @@ export async function findBackup(token: string): Promise<DriveBackupInfo | null>
 }
 
 // POST creates the file (first backup); PATCH replaces its content.
-export async function uploadBackup(token: string, records: ScanRecord[]) {
-  let backup = await findBackup(token);
+export async function uploadBackup(token: string, name: string, data: BackupFile) {
+  let backup = await findBackup(token, name);
   if (!backup) {
     const res = await request(DRIVE_URL, token, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ name: BACKUP_NAME, parents: ["appDataFolder"] }),
+      body: JSON.stringify({ name, parents: ["appDataFolder"] }),
     });
     backup = await res.json();
   }
@@ -102,7 +101,7 @@ export async function uploadBackup(token: string, records: ScanRecord[]) {
     {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(records),
+      body: JSON.stringify(data),
     },
   );
   return (await res.json()) as DriveBackupInfo;
@@ -117,22 +116,7 @@ export async function downloadBackup(token: string, id: string) {
   } catch {
     throw new Error("The backup file is damaged and cannot be read.");
   }
-  if (!isRecordList(data))
+  if (!isBackupFile(data))
     throw new Error("The backup file is not a ScanGuard backup.");
   return data;
-}
-
-export function isRecordList(data: unknown): data is ScanRecord[] {
-  return (
-    Array.isArray(data) &&
-    data.every(
-      (item) =>
-        typeof item?.id === "string" &&
-        ["url", "text", "barcode"].includes(item?.kind) &&
-        typeof item?.title === "string" &&
-        typeof item?.content === "string" &&
-        typeof item?.format === "string" &&
-        typeof item?.scannedAt === "string",
-    )
-  );
 }

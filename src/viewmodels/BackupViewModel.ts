@@ -1,6 +1,5 @@
 import { useEffect, useState } from "react";
 import { Linking } from "react-native";
-import { ScanRecord } from "../model/types/ScanRecord";
 import {
   downloadBackup,
   findBackup,
@@ -8,23 +7,12 @@ import {
   signInUrl,
   uploadBackup,
 } from "../model/services/GoogleDriveService";
-import { insertScan, listScans } from "../services/scans";
-
-// Restore only adds scans that are not already saved, so restoring twice
-// never creates duplicates. Same kind + format + content = same scan.
-export function missingScans(backup: ScanRecord[], saved: ScanRecord[]) {
-  const key = (scan: ScanRecord) => `${scan.kind}|${scan.format}|${scan.content}`;
-  const count = new Map<string, number>();
-  saved.forEach((scan) => count.set(key(scan), (count.get(key(scan)) ?? 0) + 1));
-  return backup.filter((scan) => {
-    const left = count.get(key(scan)) ?? 0;
-    if (left > 0) {
-      count.set(key(scan), left - 1);
-      return false;
-    }
-    return true;
-  });
-}
+import { backupFileName, ownerError } from "../model/services/BackupFile";
+import {
+  collectBackup,
+  currentUserId,
+  restoreBackup,
+} from "../model/services/BackupDataService";
 
 // The client ID is public config, kept in .env (never committed), like Lab 03.
 const CLIENT_ID = process.env.EXPO_PUBLIC_GOOGLE_CLIENT_ID ?? "";
@@ -63,7 +51,7 @@ export function useBackupViewModel(reloadHistory: () => Promise<void>) {
   useEffect(() => {
     if (!token) return;
     run(async () => {
-      const backup = await findBackup(token);
+      const backup = await findBackup(token, backupFileName(await currentUserId()));
       setBackupId(backup?.id ?? null);
       setLastBackup(backup ? new Date(backup.modifiedTime).toLocaleString() : "");
       return "Connected to Google Drive.";
@@ -121,41 +109,37 @@ export function useBackupViewModel(reloadHistory: () => Promise<void>) {
     setMessage("");
   }
 
-  // Reads the saved scans from Supabase with a clear message if it fails.
-  async function savedScans() {
-    try {
-      return await listScans();
-    } catch {
-      throw new Error("Could not read your saved scans. Check your connection.");
-    }
-  }
+  const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
 
   function backup() {
     if (!token) return;
     run(async () => {
-      const scans = await savedScans();
-      if (scans.length === 0) throw new Error("There are no saved scans to back up yet.");
-      const saved = await uploadBackup(token, scans);
+      const userId = await currentUserId();
+      const data = await collectBackup(userId);
+      if (data.scans.length === 0 && data.qrs.length === 0)
+        throw new Error("There is nothing saved to back up yet.");
+      const saved = await uploadBackup(token, backupFileName(userId), data);
       setBackupId(saved.id);
       setLastBackup(new Date(saved.modifiedTime).toLocaleString());
-      return `${scans.length} ${scans.length === 1 ? "scan" : "scans"} backed up to Google Drive.`;
+      return `${plural(data.scans.length, "scan")} and ${plural(data.qrs.length, "QR code")} backed up to Google Drive.`;
     });
   }
 
   function restore() {
     if (!token || !backupId) return;
     run(async () => {
-      const backupScans = await downloadBackup(token, backupId);
-      const toAdd = missingScans(backupScans, await savedScans());
-      if (toAdd.length === 0) return "All backed-up scans are already in your history.";
+      const file = await downloadBackup(token, backupId);
+      // Only the ScanGuard account that made the backup may restore it.
+      const notOwner = ownerError(file, await currentUserId());
+      if (notOwner) throw new Error(notOwner);
       try {
-        for (const scan of toAdd) await insertScan(scan);
-      } catch {
-        throw new Error("Could not save the restored scans. Check your connection and retry.");
+        const added = await restoreBackup(file);
+        if (added.scans === 0 && added.qrs === 0)
+          return "Everything in the backup is already in ScanGuard.";
+        return `${plural(added.scans, "scan")} and ${plural(added.qrs, "QR code")} restored from Google Drive.`;
       } finally {
         await reloadHistory();
       }
-      return `${toAdd.length} ${toAdd.length === 1 ? "scan" : "scans"} restored from Google Drive.`;
     });
   }
 

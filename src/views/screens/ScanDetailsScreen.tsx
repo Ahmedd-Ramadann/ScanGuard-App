@@ -4,12 +4,14 @@ import { useAnalysis } from "../../viewmodels/AnalysisProvider";
 import { Page, Header, AppButton, Notice, Tag, s } from "../components/UI";
 import { Detail, ScreenProps } from "../components/Details";
 import { formatDate } from "../../viewmodels/ScanDetailsViewModel";
+import { useScanSecurity } from "../../viewmodels/ScanSecurityViewModel";
 export function ScanDetailsScreen({
   onBack,
   footer,
   onReport,
 }: ScreenProps & { onReport: () => void }) {
   const { currentScan: scan, deleteScan } = useAnalysis();
+  const security = useScanSecurity(scan);
   const [confirm, setConfirm] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState(false);
@@ -56,7 +58,7 @@ export function ScanDetailsScreen({
             <Detail label="Captured" value={formatDate(scan.scannedAt)} />
             <Detail
               label="Security status"
-              value="Not checked — prototype data"
+              value={security}
             />
           </View>
           {scan.kind === "url" && (
