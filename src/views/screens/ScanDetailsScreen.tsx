@@ -3,6 +3,7 @@ import { Text, View } from "react-native";
 import { useAnalysis } from "../../viewmodels/AnalysisProvider";
 import { Page, Header, AppButton, Notice, Tag, s } from "../components/UI";
 import { Detail, ScreenProps } from "../components/Details";
+import { formatDate } from "../../viewmodels/ScanDetailsViewModel";
 export function ScanDetailsScreen({
   onBack,
   footer,
@@ -40,15 +41,19 @@ export function ScanDetailsScreen({
     >
       <Tag label="SAVED SCAN" />
       <Text style={s.title}>{scan?.title || "No scan selected"}</Text>
+      {!scan && (
+        <Notice
+          tone="error"
+          title="Scan not found"
+          message="This scan may have been deleted. Go back and choose one from History."
+        />
+      )}
       {scan && (
         <>
           <View style={s.card}>
             <Detail label="Content" value={scan.content} />
             <Detail label="Code format" value={scan.format} />
-            <Detail
-              label="Captured"
-              value={new Date(scan.scannedAt).toLocaleString()}
-            />
+            <Detail label="Captured" value={formatDate(scan.scannedAt)} />
             <Detail
               label="Security status"
               value="Not checked — prototype data"

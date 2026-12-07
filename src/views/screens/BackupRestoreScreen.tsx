@@ -1,108 +1,80 @@
 import React, { useState } from "react";
 import { Text, View } from "react-native";
 import { useAnalysis } from "../../viewmodels/AnalysisProvider";
-import { useDemoRequest } from "../../viewmodels/DemoRequest";
-import {
-  Page,
-  Header,
-  AppButton,
-  Notice,
-  DemoControls,
-  s,
-  Icon,
-  Tag,
-} from "../components/UI";
+import { useBackupViewModel } from "../../viewmodels/BackupViewModel";
+import { Page, Header, AppButton, Notice, s, Icon, Tag } from "../components/UI";
 import { Detail, ScreenProps } from "../components/Details";
 export function BackupRestoreScreen({ onBack, footer }: ScreenProps) {
   const data = useAnalysis();
-  const [connected, setConnected] = useState(false);
-  const [message, setMessage] = useState("");
+  const drive = useBackupViewModel(data.loadHistory);
   const [confirm, setConfirm] = useState(false);
-  const request = useDemoRequest();
-  const busy = request.status === "loading";
-  function backup() {
-    request.run(() => {
-      data.setBackup([...data.records]);
-      data.setBackupDate(new Date().toLocaleString());
-      setMessage("Demo backup created in memory.");
-    });
-  }
-  function restore() {
-    const snapshot = data.backup;
-    if (!snapshot) return;
-    request.run(() => {
-      setMessage("Demo restore preview: " + snapshot.length + " saved records.");
-      setConfirm(false);
-    });
-  }
+  const busy = drive.status === "loading";
   return (
     <Page
-      header={
-        <Header
-          title="Backup & restore"
-          onBack={onBack}
-          right={
-            <DemoControls>
-              <AppButton
-                title="Simulate backup error"
-                onPress={() => request.run(() => {}, true)}
-              />
-              <Text style={s.body}>No Google account or network is used.</Text>
-            </DemoControls>
-          }
-        />
-      }
+      header={<Header title="Backup & restore" onBack={onBack} />}
       footer={footer}
     >
       <Text style={s.title}>Keep a copy.{"\n"}Keep control.</Text>
-      <Tag label="GOOGLE DRIVE · UI DEMO" />
+      <Tag label="GOOGLE DRIVE" />
       <View style={s.card}>
         <Icon name="cloud-outline" size={38} />
         <Text style={s.sectionTitle}>
-          {connected ? "Demo connection ready" : "Connect to Google Drive"}
+          {drive.connected ? "Connected to Google Drive" : "Connect to Google Drive"}
         </Text>
-        <Text style={s.body}>Try the connection flow without signing in.</Text>
+        <Text style={s.body}>
+          {drive.connected
+            ? "Backups are saved in a private app folder in your Drive."
+            : "Sign in with Google to back up your scan history."}
+        </Text>
         <AppButton
-          title={connected ? "Disconnect demo" : "Connect demo account"}
+          title={drive.connected ? "Disconnect" : "Connect Google account"}
           secondary
           disabled={busy}
           onPress={() => {
-            setConnected(!connected);
             setConfirm(false);
-            setMessage("");
+            if (drive.connected) drive.disconnect();
+            else drive.connect();
           }}
         />
       </View>
       <View style={s.card}>
-        <Detail label="Current records" value={String(data.records.length)} />
         <Detail
-          label="Last demo backup"
-          value={data.backupDate || "No backup yet"}
+          label="Saved scans"
+          value={
+            data.historyState === "loading"
+              ? "Loading…"
+              : data.historyState === "error"
+                ? "Could not load"
+                : String(data.records.length)
+          }
         />
         <Detail
-          label="Backup records"
-          value={data.backup ? String(data.backup.length) : "None"}
+          label="Last Drive backup"
+          value={drive.lastBackup || "No backup yet"}
         />
       </View>
       <AppButton
-        title={busy ? "Working…" : "Create demo backup"}
+        title={busy ? "Working…" : "Back up to Google Drive"}
         loading={busy}
-        disabled={!connected}
-        onPress={backup}
+        disabled={!drive.connected}
+        onPress={drive.backup}
       />
       <AppButton
-        title="Restore demo backup"
+        title="Restore from Google Drive"
         secondary
-        disabled={!connected || !data.backup || busy}
+        disabled={!drive.connected || !drive.hasBackup || busy}
         onPress={() => setConfirm(true)}
       />
       {confirm && (
         <View style={s.card}>
-          <Text style={s.label}>Preview the records in this demo backup?</Text>
+          <Text style={s.label}>Add the scans from your Drive backup that are missing from your history?</Text>
           <AppButton
             title="Confirm restore"
             disabled={busy}
-            onPress={restore}
+            onPress={() => {
+              setConfirm(false);
+              drive.restore();
+            }}
           />
           <AppButton
             secondary
@@ -112,19 +84,14 @@ export function BackupRestoreScreen({ onBack, footer }: ScreenProps) {
           />
         </View>
       )}
-      {request.status === "error" && (
-        <Notice
-          tone="error"
-          title="Backup action failed"
-          message="This is a simulated error. Retry using the backup or restore button."
-        />
+      {drive.status === "error" && (
+        <Notice tone="error" title="Backup action failed" message={drive.message} />
       )}
-      {request.status === "success" && message !== "" && (
-        <Notice title="Demo completed" message={message} />
+      {drive.status === "success" && drive.message !== "" && (
+        <Notice title="Done" message={drive.message} />
       )}
       <Text style={s.small}>
-        All backup data stays in memory and resets on reload. No files are
-        uploaded to Google Drive.
+        ScanGuard can only see its own backup file, not your other Drive files.
       </Text>
     </Page>
   );

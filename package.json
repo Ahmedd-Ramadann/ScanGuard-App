@@ -30,6 +30,8 @@
   },
   "devDependencies": {
     "@types/react": "~19.3.0",
+    "jest": "~30.5.2",
+    "jest-expo": "~58.0.16",
     "typescript": "~6.0.3"
   },
   "scripts": {
@@ -39,7 +41,11 @@
     "web": "expo start --web",
     "typecheck": "tsc --noEmit",
     "export:web": "expo export --platform web",
-    "preview:build": "npm run export:web && node scripts/build-preview.cjs"
+    "preview:build": "npm run export:web && node scripts/build-preview.cjs",
+    "test": "jest"
   },
-  "private": true
+  "private": true,
+  "jest": {
+    "preset": "jest-expo"
+  }
 }
