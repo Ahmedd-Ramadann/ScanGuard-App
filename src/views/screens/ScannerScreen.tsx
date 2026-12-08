@@ -2,6 +2,7 @@ import React, { useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import { CameraView, useCameraPermissions } from "expo-camera";
 import type { BarcodeSettings } from "expo-camera";
+import { matchesCameraMode } from "../../model/services/CameraScanMode";
 import type { ScanRecord, ScannerCodeType } from "../../model/types/ScanRecord";
 import { useScannerViewModel } from "../../viewmodels/ScannerViewModel";
 import { AppButton, Choice, Header, IconButton, Notice, Page, s } from "../components/UI";
@@ -122,7 +123,7 @@ export function ScannerScreen({ onBack, onResult, footer }: Props) {
               enableTorch={vm.torch}
               barcodeScannerSettings={scannerSettings}
               onBarcodeScanned={({ data, type }) => {
-                if (type !== cameraMode) return;
+                if (!matchesCameraMode(cameraMode, type)) return;
                 vm.captureCode(data, type);
               }}
               onMountError={() => setCameraError(true)}
