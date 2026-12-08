@@ -48,6 +48,12 @@
         }
       ]
     ],
-    "icon": "./assets/icon.png"
+    "icon": "./assets/icon.png",
+    "extra": {
+      "eas": {
+        "projectId": "240e6f30-635d-41fe-bab7-62784ca22db4"
+      }
+    },
+    "owner": "hatem_0"
   }
 }
