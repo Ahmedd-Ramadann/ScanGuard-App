@@ -23,13 +23,13 @@ export function BackupRestoreScreen({ onBack, footer }: ScreenProps) {
         </Text>
         <Text style={s.body}>
           {drive.connected
-            ? "Backups are saved in a private app folder in your Drive."
+            ? "Your backup is saved as a ScanGuard file in your Google Drive."
             : "Sign in with Google to back up your scan history."}
         </Text>
         <AppButton
           title={drive.connected ? "Disconnect" : "Connect Google account"}
           secondary
-          disabled={busy}
+          disabled={busy || drive.signInCode !== ""}
           onPress={() => {
             setConfirm(false);
             if (drive.connected) drive.disconnect();
@@ -37,6 +37,21 @@ export function BackupRestoreScreen({ onBack, footer }: ScreenProps) {
           }}
         />
       </View>
+      {drive.signInCode !== "" && (
+        <View style={s.card}>
+          <Text style={s.sectionTitle}>Finish signing in on Google</Text>
+          <Text style={s.body}>
+            Your code is copied. On the Google page, paste it, sign in and allow Drive.
+            {"\n"}(Or open {drive.signInPage.replace(/^https?:\/\//, "")} on any computer and type it.)
+          </Text>
+          <Text style={s.title} selectable>
+            {drive.signInCode}
+          </Text>
+          <Text style={s.small}>Then come back here. ScanGuard connects by itself.</Text>
+          <AppButton title="Copy code & open Google" onPress={drive.openGooglePage} />
+          <AppButton title="Cancel sign-in" secondary onPress={drive.cancelSignIn} />
+        </View>
+      )}
       <View style={s.card}>
         <Detail
           label="Saved scans"

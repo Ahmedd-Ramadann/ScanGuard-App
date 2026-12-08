@@ -2,13 +2,15 @@ import { BackupFile, isBackupFile } from "./BackupFile";
 
 // Google Drive REST API, called with fetch (same pattern as Lab 05):
 // send headers + JSON body, check res.ok, turn bad status codes into errors.
-// The backup lives in the hidden "appDataFolder", so the app can only see
-// its own files, never the user's other Drive files.
+// The "drive.file" permission lets the app see only the files it created
+// itself (its backup file), never the user's other Drive files.
 const DRIVE_URL = "https://www.googleapis.com/drive/v3/files";
 const UPLOAD_URL = "https://www.googleapis.com/upload/drive/v3/files";
 
-// Smallest Drive permission: only the app's own hidden backup folder.
-export const DRIVE_SCOPE = "https://www.googleapis.com/auth/drive.appdata";
+// Smallest Drive permission that Google allows on both web and phone sign-in:
+// only files created by ScanGuard. (The hidden-folder permission
+// "drive.appdata" is refused by Google's phone sign-in with "invalid_scope".)
+export const DRIVE_SCOPE = "https://www.googleapis.com/auth/drive.file";
 
 // Google sign-in link. Google sends the user back to `redirectUri`
 // with the access token after "#" (e.g. #access_token=...&scope=...).
@@ -32,6 +34,121 @@ export function readSignInResult(url: string) {
   if (!(answer.get("scope") ?? "").includes(DRIVE_SCOPE))
     return { error: "Drive access was not allowed. Connect again and tick the Google Drive box." };
   return { token };
+}
+
+// ---- Phone sign-in (Google "TVs and Limited Input devices" flow) ----
+// Expo Go cannot receive Google's redirect, so on the phone the app shows a
+// short code; the user types it at google.com/device (on the phone or any
+// computer) and the app asks Google with fetch until it is approved.
+const DEVICE_CODE_URL = "https://oauth2.googleapis.com/device/code";
+const TOKEN_URL = "https://oauth2.googleapis.com/token";
+
+export interface DeviceSignIn {
+  deviceCode: string;
+  userCode: string;
+  verificationUrl: string;
+  interval: number; // seconds between checks
+  expiresIn: number; // seconds until the code stops working
+}
+
+export interface TokenReply {
+  token?: string;
+  refreshToken?: string;
+  slower?: boolean; // Google asked us to check less often
+  error?: string;
+}
+
+const SETUP_ERROR =
+  "Google Drive on the phone is not set up correctly. Check the TV client ID and secret in .env.";
+
+// Checks Google's answer to the "give me a code" request.
+export function readDeviceCode(body: any): DeviceSignIn {
+  if (
+    typeof body?.device_code !== "string" ||
+    typeof body?.user_code !== "string" ||
+    typeof body?.verification_url !== "string"
+  )
+    throw new Error("Could not start Google sign-in. Try again.");
+  return {
+    deviceCode: body.device_code,
+    userCode: body.user_code,
+    verificationUrl: body.verification_url,
+    interval: Number(body.interval) || 5,
+    expiresIn: Number(body.expires_in) || 1800,
+  };
+}
+
+// Turns Google's answer to "is the code approved yet?" into what the app does next.
+export function readTokenReply(body: any): TokenReply {
+  if (typeof body?.access_token === "string") {
+    if (body.scope && !String(body.scope).includes(DRIVE_SCOPE))
+      return { error: "Drive access was not allowed. Connect again and allow Google Drive." };
+    return { token: body.access_token, refreshToken: body.refresh_token };
+  }
+  switch (body?.error) {
+    case "authorization_pending":
+      return {}; // the user has not finished yet; keep waiting
+    case "slow_down":
+      return { slower: true };
+    case "access_denied":
+      return { error: "Google Drive access was not allowed. Connect again to retry." };
+    case "expired_token":
+    case "invalid_grant":
+      return { error: "The sign-in code expired. Connect again." };
+    case "invalid_client":
+      return { error: SETUP_ERROR };
+    default:
+      return { error: "Google sign-in failed. Connect again." };
+  }
+}
+
+// Sends a form (the format Google's sign-in server expects) with fetch.
+async function postForm(url: string, fields: Record<string, string>) {
+  try {
+    const res = await fetch(url, {
+      method: "POST",
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body: new URLSearchParams(fields).toString(),
+    });
+    let body: any = {};
+    try {
+      body = await res.json();
+    } catch {}
+    return { res, body };
+  } catch {
+    throw new Error("No internet connection. Check your network and retry.");
+  }
+}
+
+export async function startDeviceSignIn(clientId: string) {
+  const { res, body } = await postForm(DEVICE_CODE_URL, { client_id: clientId, scope: DRIVE_SCOPE });
+  if (res.status === 401 || body?.error === "invalid_client") throw new Error(SETUP_ERROR);
+  if (!res.ok) throw new Error("Could not start Google sign-in. Try again later.");
+  return readDeviceCode(body);
+}
+
+export async function checkDeviceSignIn(clientId: string, secret: string, deviceCode: string) {
+  const { body } = await postForm(TOKEN_URL, {
+    client_id: clientId,
+    client_secret: secret,
+    device_code: deviceCode,
+    grant_type: "urn:ietf:params:oauth:grant-type:device_code",
+  });
+  return readTokenReply(body);
+}
+
+// The phone sign-in also gives a refresh token, so an expired session
+// (after about 1 hour) is renewed without signing in again.
+export async function refreshAccessToken(clientId: string, secret: string, refreshToken: string) {
+  const { res, body } = await postForm(TOKEN_URL, {
+    client_id: clientId,
+    client_secret: secret,
+    refresh_token: refreshToken,
+    grant_type: "refresh_token",
+  });
+  if (!res.ok || typeof body?.access_token !== "string")
+    throw new Error("Your Google session expired. Connect again.");
+  return body.access_token as string;
 }
 
 export interface DriveBackupInfo {
@@ -75,9 +192,14 @@ async function request(url: string, token: string, options: RequestInit = {}) {
 
 // GET: find the newest backup file with this name, or null if there is none.
 export async function findBackup(token: string, name: string): Promise<DriveBackupInfo | null> {
-  const query = encodeURIComponent(`name='${name}'`);
   const res = await request(
-    `${DRIVE_URL}?spaces=appDataFolder&q=${query}&orderBy=modifiedTime desc&fields=files(id,modifiedTime)`,
+    // URLSearchParams encodes every value (the space in "modifiedTime desc"
+    // works in a browser but the phone sends it raw and Google answers 400).
+    `${DRIVE_URL}?${new URLSearchParams({
+      q: `name='${name}' and trashed=false`,
+      orderBy: "modifiedTime desc",
+      fields: "files(id,modifiedTime)",
+    }).toString()}`,
     token,
   );
   const data = await res.json();
@@ -91,7 +213,7 @@ export async function uploadBackup(token: string, name: string, data: BackupFile
     const res = await request(DRIVE_URL, token, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ name, parents: ["appDataFolder"] }),
+      body: JSON.stringify({ name, mimeType: "application/json" }),
     });
     backup = await res.json();
   }

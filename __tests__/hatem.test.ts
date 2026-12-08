@@ -1,7 +1,12 @@
 // Unit tests for Hatem's Phase 2 logic (Jest, as in Lab 07).
 import { describe, expect, test } from "@jest/globals";
 import { validateLink } from "../src/viewmodels/CleanLinkViewModel";
-import { DRIVE_SCOPE, readSignInResult } from "../src/model/services/GoogleDriveService";
+import {
+  DRIVE_SCOPE,
+  readDeviceCode,
+  readSignInResult,
+  readTokenReply,
+} from "../src/model/services/GoogleDriveService";
 import {
   backupFileName,
   isBackupFile,
@@ -89,5 +94,38 @@ describe("Scan Details", () => {
     expect(securityText({ safe_browsing_status: "threat_detected", threat_type: "MALWARE" })).toBe(
       "Threat detected: Malware (harmful software)",
     );
+  });
+});
+
+// Test 4: Google sign-in on the phone (code typed at google.com/device)
+describe("Phone sign-in", () => {
+  test("reads the sign-in code from Google", () => {
+    expect(
+      readDeviceCode({
+        device_code: "dev-1",
+        user_code: "GQVQ-JKEC",
+        verification_url: "https://www.google.com/device",
+        expires_in: 1800,
+        interval: 5,
+      }),
+    ).toEqual({
+      deviceCode: "dev-1",
+      userCode: "GQVQ-JKEC",
+      verificationUrl: "https://www.google.com/device",
+      interval: 5,
+      expiresIn: 1800,
+    });
+    expect(() => readDeviceCode({ error: "invalid_client" })).toThrow();
+  });
+  test("knows when to wait, slow down, stop or connect", () => {
+    expect(readTokenReply({ error: "authorization_pending" })).toEqual({});
+    expect(readTokenReply({ error: "slow_down" })).toEqual({ slower: true });
+    expect(readTokenReply({ error: "access_denied" }).error).toBeDefined();
+    expect(readTokenReply({ error: "expired_token" }).error).toBe("The sign-in code expired. Connect again.");
+    expect(readTokenReply({ access_token: "abc", refresh_token: "r1", scope: DRIVE_SCOPE })).toEqual({
+      token: "abc",
+      refreshToken: "r1",
+    });
+    expect(readTokenReply({ access_token: "abc", scope: "email" }).error).toBeDefined();
   });
 });
